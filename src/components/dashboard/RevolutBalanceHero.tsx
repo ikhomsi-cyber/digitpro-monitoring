@@ -22,16 +22,7 @@ export function RevolutBalanceHero({
   const remunerationEur = (stats.soldeQontoEur ?? 0) - stats.detteTotaleDepuisDebutEur;
   const positive = remunerationEur >= 0;
   const csgMarginEur = statsReady ? computeCsgCoverageMarginEur(stats) : null;
-  const csgLabel = csgMarginEur != null && csgMarginEur > 0
-    ? "Excédent disponible · CSG 17,2 %"
-    : csgMarginEur === 0
-      ? "Réserve couverte · CSG 17,2 %"
-      : "Reste à couvrir · CSG 17,2 %";
-  const csgDisplayAmount = csgMarginEur == null
-    ? "—"
-    : csgMarginEur > 0
-      ? fmt.euroExact(csgMarginEur)
-      : fmt.euro(Math.abs(csgMarginEur));
+  const csgDisplayAmount = csgMarginEur == null ? "—" : fmt.euroExact(csgMarginEur);
 
   return (
     <section className={dashboardHeroSection} data-private>
@@ -60,15 +51,9 @@ export function RevolutBalanceHero({
                 ? "border-emerald-300/50 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/20 dark:text-emerald-300"
                 : "border-violet-300/50 bg-violet-500/10 text-violet-700 dark:border-violet-400/20 dark:text-violet-300"
             )}
-            title="Solde Qonto après réserve CSG à 17,2 % (factures émises non encaissées incluses dans la réserve) et dette TVA."
           >
-            <span className="text-ink-600 dark:text-white/60">{csgLabel}</span>
+            <span className="text-ink-600 dark:text-white/60">À 17,2 %</span>
             <span className="tabular-nums" aria-busy={!statsReady}>{!statsReady ? <span className="inline-block h-4 w-20 animate-pulse rounded bg-current opacity-15" aria-label="Calcul en cours" /> : csgDisplayAmount}</span>
-            {csgMarginEur != null && csgMarginEur > 0 && (
-              <span className="text-[10px] font-normal text-ink-500 dark:text-white/50">
-                Après réserve CSG + TVA · hors IR et autres échéances
-              </span>
-            )}
           </div>
         </div>
     </section>
