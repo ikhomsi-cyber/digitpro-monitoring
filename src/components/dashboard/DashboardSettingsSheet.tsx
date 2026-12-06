@@ -124,7 +124,7 @@ export function DashboardSettingsSheet(props: Props) {
 
       {open ? (
         <div
-          className="fixed inset-0 z-[100] lg:hidden"
+          className="fixed inset-0 z-[100]"
           role="dialog"
           aria-modal="true"
           aria-label="Paramètres"
@@ -140,7 +140,7 @@ export function DashboardSettingsSheet(props: Props) {
           />
           <div
             className={clsx(
-              "absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[2rem] border-t border-ink-200/80 bg-[#f4f7f8] shadow-[0_-24px_80px_-24px_rgba(0,0,0,0.55)] dark:border-cyan-100/[0.14] dark:bg-[#0a2b32]",
+              "absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[2rem] border-t border-ink-200/80 bg-[#f4f7f8] shadow-[0_-24px_80px_-24px_rgba(0,0,0,0.55)] dark:border-cyan-100/[0.14] dark:bg-[#122635]",
               dragging ? "transition-none" : "transition-transform duration-300 ease-out",
               show ? "translate-y-0" : "translate-y-full"
             )}

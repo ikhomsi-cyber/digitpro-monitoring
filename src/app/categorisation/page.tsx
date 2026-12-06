@@ -13,7 +13,7 @@ import {
 } from "@/lib/categorisation-candidates";
 import { ArrowLeft } from "lucide-react";
 import { CategorisationClient, type CategorisationTx } from "./CategorisationClient";
-import { DashboardDesktopSidebar, DashboardFloatingDock } from "@/components/dashboard/DashboardFloatingDock";
+import { DashboardFloatingDock } from "@/components/dashboard/DashboardFloatingDock";
 import { DashboardDummyDataProvider } from "@/components/dashboard/DashboardDisplayFormatContext";
 import { formatDashboardMonthLabel } from "@/lib/dashboard-period";
 import { isDashboardDummyDataActive } from "@/lib/dashboard-dummy-data-preference";
@@ -83,7 +83,6 @@ export default async function CategorisationPage() {
 
   return (
     <DashboardDummyDataProvider active={dummyDataActive}>
-      <DashboardDesktopSidebar />
       <div data-page="categorisation" className="premium-dashboard-page dp-workspace">
         <Link
           href="/dashboard"
