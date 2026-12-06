@@ -31,6 +31,9 @@
     "google-auth-library": "10.7.0",
     "next": {
       "postcss": "^8.5.29"
+    },
+    "googleapis-common": {
+      "gaxios": "7.1.5"
     }
   },
   "devDependencies": {

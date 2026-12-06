@@ -758,8 +758,8 @@ export function RevolutInsightsSection({
     expenseKindFilter === "digitpro" && expenseMacroRows.some((row) => row.isHt);
 
   return (
-    <section className="space-y-3">
-      <div className="flex flex-col items-center gap-2">
+    <div className="space-y-3">
+      <div className="dp-filter-bar">
         <div className="inline-flex rounded-full bg-ink-100/70 p-0.5 dark:bg-white/[0.06]" role="group" aria-label="Période du tableau de bord">
           {([{ value: "month", label: "Mois" }, { value: "year", label: "Année entière" }] as const).map((mode) => (
             <button key={mode.value} type="button" aria-pressed={periodMode === mode.value}
@@ -796,7 +796,7 @@ export function RevolutInsightsSection({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <InsightCard>
           <div className="flex items-center justify-between gap-2">
-            <p className="shrink-0 text-sm text-ink-500 dark:text-white/50">Dépenses</p>
+            <h3 className="dp-panel-title">Dépenses</h3>
             <div
               className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-ink-200/55 bg-ink-100/70 p-0.5 dark:border-white/[0.1] dark:bg-white/[0.05]"
               role="group"
@@ -897,6 +897,6 @@ export function RevolutInsightsSection({
           )}
         </InsightCard>
       </div>
-    </section>
+    </div>
   );
 }

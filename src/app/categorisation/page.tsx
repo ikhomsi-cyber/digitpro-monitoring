@@ -84,7 +84,7 @@ export default async function CategorisationPage() {
   return (
     <DashboardDummyDataProvider active={dummyDataActive}>
       <DashboardDesktopSidebar />
-      <div data-page="categorisation" className="premium-dashboard-page mx-auto max-w-6xl px-4 pb-28 pt-[max(1.5rem,calc(env(safe-area-inset-top)+1rem))] sm:px-6 md:pb-10 md:pt-[max(0.75rem,env(safe-area-inset-top))] lg:ml-32 lg:mr-auto lg:px-8">
+      <div data-page="categorisation" className="premium-dashboard-page dp-workspace">
         <Link
           href="/dashboard"
           className="inline-flex items-center gap-2 text-xs font-semibold text-ink-500 transition hover:text-ink-900 dark:text-white/45 dark:hover:text-white"

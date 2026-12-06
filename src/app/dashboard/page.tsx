@@ -15,7 +15,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   loadAllUserTransactionsFromSupabase
 } from "@/lib/supabase/fetch-all-transactions";
-import { getMockTransactions } from "@/lib/mock-data";
+import { getMonitoringDemoTransactions, MONITORING_DEMO_CASH_EUR } from "@/lib/mock-data";
 import type { DashboardTx } from "@/lib/dashboard-metrics";
 import { mapExpenseCategoryLabel } from "@/lib/expense-category-map";
 import nextDynamic from "next/dynamic";
@@ -48,6 +48,7 @@ import {
   powensPersonalSyncUiEnabled,
   powensPrimaryImportAxis
 } from "@/lib/powens/config";
+import { MonitoringPageHeader } from "@/components/dashboard/MonitoringPageHeader";
 import { DashboardDummyDataProvider } from "@/components/dashboard/DashboardDisplayFormatContext";
 import { isDashboardDummyDataActive } from "@/lib/dashboard-dummy-data-preference";
 
@@ -128,7 +129,7 @@ export default async function DashboardPage({
     );
   }
 
-  const demoTransactions: DashboardTx[] = getMockTransactions().map((t) => ({
+  const demoTransactions: DashboardTx[] = getMonitoringDemoTransactions().map((t) => ({
     id: t.id,
     date: t.date,
     label: t.label,
@@ -220,17 +221,18 @@ export default async function DashboardPage({
   const powensPersonalSyncEnabled = powensCloudEnabled && powensPersonalSyncUiEnabled();
   const powensPrimaryAxis = powensPrimaryImportAxis();
   const heroStats = computeDashboardHeroStats(transactions, new Date(), {
-    qontoLiveBalanceEur: dataMode === "SUPABASE" ? qontoLiveBalanceEur : null
+    qontoLiveBalanceEur: dataMode === "SUPABASE" ? qontoLiveBalanceEur : MONITORING_DEMO_CASH_EUR
   });
   const heroContextMessage =
     envMode === "DEMO"
-      ? "Aucune configuration Supabase détectée : données de démonstration uniquement."
+      ? "Les montants et mouvements présentés sont fictifs."
       : demoPreferenceOn
         ? "Prévisualisation hors base. Utilisez le commutateur pour revenir aux données Supabase."
         : "";
   const showContextBanner = envMode === "DEMO" || demoPreferenceOn;
   const dummyDataActive = isDashboardDummyDataActive(cookieStore);
   const billableTjmHt = initialBillableTjmHt ?? BILLABLE_CLIENT_TJM_HT;
+  const fullNavigation = showLmnpPanel || chatOnly || investOnly || coursesOnly;
   const persistBillableToSupabase = dataMode === "SUPABASE" && envMode === "SUPABASE";
 
   return (
@@ -248,7 +250,7 @@ export default async function DashboardPage({
     >
     <Suspense fallback={null}>
       <DashboardSectionProvider key={`${user?.id??"demo"}:${demoMode}`} demoMode={demoMode}>
-        <DashboardDesktopSidebar />
+        <DashboardDesktopSidebar fullNavigation={fullNavigation} />
         <DashboardSettingsSheet
           envMode={envMode}
           dataMode={dataMode}
@@ -262,7 +264,8 @@ export default async function DashboardPage({
           powensPersonalSyncEnabled={powensPersonalSyncEnabled}
           powensPrimaryImportAxis={powensPrimaryAxis}
         />
-    <div data-page="dashboard" className="premium-dashboard-page mx-auto max-w-6xl px-4 pb-28 pt-[max(3.75rem,calc(env(safe-area-inset-top)+3.25rem))] sm:px-6 md:pb-10 md:pt-[max(0.75rem,env(safe-area-inset-top))] lg:ml-32 lg:mr-8 lg:max-w-none lg:px-8 2xl:mx-auto 2xl:mr-auto 2xl:max-w-[1720px]">
+    <div data-page="dashboard" className="premium-dashboard-page dp-workspace">
+      <MonitoringPageHeader demoMode={demoMode} lmnp={showLmnpPanel} />
       {user ? <DailyFinancialAssistant key={user.id} userId={user.id} demoMode={demoMode} /> : null}
       {showLmnpPanel ? (
         <LMNPClient
@@ -292,9 +295,9 @@ export default async function DashboardPage({
             />
       )}
 
-      {!showLmnpPanel ? <DashboardFloatingDock /> : null}
+      <DashboardFloatingDock fullNavigation={fullNavigation} />
 
-      <footer className="mt-16 flex flex-col gap-2 border-t border-ink-200/80 pt-8 text-xs text-ink-500 dark:border-white/[0.08] dark:text-white/40 sm:flex-row sm:items-center sm:justify-between">
+      <footer className="mt-10 flex flex-col gap-2 border-t border-ink-200/80 pt-5 text-xs text-ink-500 dark:border-white/[0.08] dark:text-white/40 sm:flex-row sm:items-center sm:justify-between">
         {(envMode === "DEMO" || demoPreferenceOn || dummyDataActive) ? (
         <div className="flex items-center gap-2">
           <Logo size={20} withWordmark={false} />
