@@ -162,3 +162,34 @@ export function getMockTransactions(now = new Date()): Transaction[] {
   }));
 }
 
+
+/** Explicitly synthetic figures. Only the demo dashboard consumes these values. */
+export const MONITORING_DEMO_CASH_EUR = 25480.6;
+
+export function getMonitoringDemoTransactions(now = new Date()): Transaction[] {
+  const recent = getMockTransactions(now);
+  const history: Transaction[] = [];
+  for (const point of getMockMonthlyMetrics(now).slice(0, -1)) {
+    history.push(
+      {
+        id: `mock_history_${point.month}_income`,
+        date: `${point.month}-12`,
+        label: "Facture client — Atelier Atlas (démo)",
+        category: "Clients",
+        amount: point.revenue,
+        company: "SASU Démo",
+        scope: "pro"
+      },
+      {
+        id: `mock_history_${point.month}_costs`,
+        date: `${point.month}-15`,
+        label: "Services et logiciels (démo)",
+        category: "Outils",
+        amount: -point.expenses,
+        company: "SASU Démo",
+        scope: "pro"
+      }
+    );
+  }
+  return [...recent, ...history].sort((a, b) => b.date.localeCompare(a.date));
+}

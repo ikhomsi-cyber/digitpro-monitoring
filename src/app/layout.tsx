@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./monitoring.css";
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
 import { AppLaunchOverlay } from "@/components/ui/AppLaunchOverlay";
@@ -8,7 +9,7 @@ import { APP_COLOR_THEME_STORAGE_KEY } from "@/lib/app-color-theme";
 
 
 export const metadata: Metadata = {
-  title: "DigitPro Consultion Monitoring (by Iliass KHOMSI)",
+  title: "DigitPro Monitoring | DigitPro Consulting",
   description:
     "Pilotage financier DigitPro — transactions, indicateurs et simulation. Interface SaaS premium.",
   appleWebApp: {

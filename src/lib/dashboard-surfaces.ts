@@ -22,7 +22,7 @@ export const dashboardHeroSection =
 
 /** Carte insight style Revolut (analyse, projection). */
 export const dashboardInsightCard =
-  "flex min-w-0 flex-col rounded-3xl border border-ink-200/70 bg-white p-5 shadow-card dark:border-white/[0.06] dark:bg-white/[0.04] dark:shadow-none";
+  "flex min-w-0 flex-col dp-panel";
 
 /** Grille 2 colonnes pour cartes insight (sans séparateurs verticaux). */
 export const dashboardInsightGrid = "grid grid-cols-1 gap-4 sm:grid-cols-2";
@@ -49,7 +49,7 @@ export const dashboardTwoColGrid = "grid gap-5 lg:grid-cols-2 lg:gap-6 lg:items-
 export const dashboardAnalysisShell = clsx("space-y-4 text-ink-900 dark:text-white");
 
 /** Panneau analytics principal — fond page. */
-export const dashboardPremiumPanel = clsx("space-y-5 text-ink-900 dark:text-white");
+export const dashboardPremiumPanel = clsx("dp-panel space-y-5 text-ink-900 dark:text-white");
 
 export const dashboardPeriodNavBtn = clsx(
   "grid h-7 w-7 place-items-center rounded-full border border-ink-200/80 text-ink-500 transition",

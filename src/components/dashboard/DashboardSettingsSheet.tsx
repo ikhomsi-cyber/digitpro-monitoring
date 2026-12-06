@@ -117,14 +117,14 @@ export function DashboardSettingsSheet(props: Props) {
         aria-haspopup="dialog"
         aria-expanded={open}
         title="Paramètres"
-        className="fixed left-3 top-[calc(env(safe-area-inset-top)+0.6rem)] z-50 inline-flex h-11 w-11 items-center justify-center rounded-full border border-ink-200/80 bg-white/85 text-ink-700 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.35)] backdrop-blur-xl transition hover:bg-white active:scale-95 dark:border-cyan-100/[0.16] dark:bg-[#06242b]/80 dark:text-white dark:shadow-[0_16px_50px_-20px_rgba(0,22,28,0.9)] md:hidden"
+        className="dp-mobile-settings"
       >
         <Settings className="h-[20px] w-[20px]" strokeWidth={1.9} aria-hidden />
       </button>
 
       {open ? (
         <div
-          className="fixed inset-0 z-[100] md:hidden"
+          className="fixed inset-0 z-[100] lg:hidden"
           role="dialog"
           aria-modal="true"
           aria-label="Paramètres"
