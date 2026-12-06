@@ -17,8 +17,7 @@ export function formatTruncatedPctFr(pct: number): string {
 export type TaxLiabilityCoverage = {
   totalLiabilityEur: number;
   vatEur: number;
-  csgEur: number;
-  cashEur: number;
+  csg172Eur: number;
   coveragePct: number | null;
   /** Part des dettes non couverte par la trésorerie (0 si excédent). */
   shortfallPct: number | null;
@@ -27,23 +26,27 @@ export type TaxLiabilityCoverage = {
   coverageTone: TaxLiabilityCoverageTone;
 };
 
-export function computeTaxLiabilityCoverage(
-  cashEur: number | null,
-  totalLiabilityEur: number,
-  vatEur: number,
-  csgEur: number
-): TaxLiabilityCoverage {
-  const cash = Math.max(0, cashEur ?? 0);
-  const total = Math.max(0, totalLiabilityEur);
-  const vat = Math.max(0, vatEur);
-  const csg = Math.max(0, csgEur);
+/** Provision du tableau de bord : TVA restante + scénario CSG à 17,2 %. */
+export function computeTaxLiabilityCoverage({
+  cashEur,
+  vatEur,
+  csg172Eur
+}: {
+  cashEur: number | null;
+  vatEur: number;
+  csg172Eur: number;
+}): TaxLiabilityCoverage {
+  const vatCents = Math.round(Math.max(0, vatEur) * 100);
+  const csgCents = Math.round(Math.max(0, csg172Eur) * 100);
+  const total = (vatCents + csgCents) / 100;
+  const cash = cashEur == null ? null : Math.max(0, cashEur);
 
   let coveragePct: number | null = null;
   let shortfallPct: number | null = null;
   let surplusPct: number | null = null;
   let coverageTone: TaxLiabilityCoverageTone = "neutral";
 
-  if (total > 0) {
+  if (total > 0 && cash != null) {
     const coverageRatio = (cash / total) * 100;
     coveragePct = truncatePctTwoDecimals(cash / total);
     if (cash < total) {
@@ -54,15 +57,12 @@ export function computeTaxLiabilityCoverage(
     if (coverageRatio > 120) coverageTone = "green";
     else if (coverageRatio >= 100) coverageTone = "orange";
     else coverageTone = "red";
-  } else if (cash > 0) {
-    coverageTone = "green";
   }
 
   return {
-    totalLiabilityEur: Math.round(total * 100) / 100,
-    vatEur: Math.round(vat * 100) / 100,
-    csgEur: Math.round(csg * 100) / 100,
-    cashEur: Math.round(cash * 100) / 100,
+    totalLiabilityEur: total,
+    vatEur: vatCents / 100,
+    csg172Eur: csgCents / 100,
     coveragePct,
     shortfallPct,
     surplusPct,

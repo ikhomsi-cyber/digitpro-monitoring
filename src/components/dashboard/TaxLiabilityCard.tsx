@@ -7,19 +7,14 @@ import {
   formatTruncatedPctFr,
   type TaxLiabilityCoverageTone
 } from "@/lib/tax-liability";
-import type { KpiTrend } from "@/lib/kpi-month-trend";
-import { KpiTrendBadge } from "@/components/dashboard/KpiTrendBadge";
 import { dashboardInsightCard } from "@/lib/dashboard-surfaces";
 
 type Props = {
   cashEur: number | null;
   vatEur: number;
-  csgEur: number;
-  csgComparaison172Eur: number;
-  totalLiabilityEur: number;
+  csg172Eur: number;
   statsReady: boolean;
   formatEuro: (n: number) => string;
-  trend?: KpiTrend | null;
 };
 
 const COVERAGE_STYLES: Record<TaxLiabilityCoverageTone, { bar: string; label: string }> = {
@@ -44,23 +39,20 @@ const COVERAGE_STYLES: Record<TaxLiabilityCoverageTone, { bar: string; label: st
 export function TaxLiabilityCard({
   cashEur,
   vatEur,
-  csgEur,
-  csgComparaison172Eur,
-  totalLiabilityEur,
+  csg172Eur,
   statsReady,
-  formatEuro,
-  trend
+  formatEuro
 }: Props) {
   const coverage = useMemo(
-    () => computeTaxLiabilityCoverage(cashEur, totalLiabilityEur, vatEur, csgEur),
-    [cashEur, csgEur, totalLiabilityEur, vatEur]
+    () => computeTaxLiabilityCoverage({ cashEur, vatEur, csg172Eur }),
+    [cashEur, vatEur, csg172Eur]
   );
 
   const styles = COVERAGE_STYLES[coverage.coverageTone];
   const barWidthPct =
     coverage.coveragePct == null ? 0 : Math.max(0, Math.min(100, coverage.coveragePct));
 
-  const breakdownTotal = Math.max(coverage.vatEur + coverage.csgEur, 1);
+  const breakdownTotal = coverage.totalLiabilityEur || 1;
 
   return (
     <div className={dashboardInsightCard}>
@@ -69,7 +61,6 @@ export function TaxLiabilityCard({
         <p className="font-display text-3xl font-semibold tabular-nums text-ink-900 dark:text-white">
           {statsReady ? formatEuro(coverage.totalLiabilityEur) : "Calcul…"}
         </p>
-        <KpiTrendBadge trend={trend} />
       </div>
 
       {statsReady ? (
@@ -82,22 +73,14 @@ export function TaxLiabilityCard({
                 {formatEuro(coverage.vatEur)}
               </span>
             </span>
-            <span className="inline-flex items-center gap-1.5 text-ink-600 dark:text-white/60">
-              <span className="h-2 w-2 rounded-full bg-orange-400" aria-hidden />
-              CSG (9,7 %){" "}
-              <span className="font-medium tabular-nums text-ink-800 dark:text-white/85">
-                {formatEuro(coverage.csgEur)}
-              </span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-ink-600 dark:text-white/60" title="17,2 % du CA HT encaissé depuis le 01/01/2023, après déduction des charges et frais perso, plus les factures émises non encaissées. Sans réintégration Urssaf ni marge, avec déduction de 2 200 € (1 200 € historiques + 1 000 € supplémentaires). Non ajoutée au total.">
+            <span className="inline-flex items-center gap-1.5 text-ink-600 dark:text-white/60" title="17,2 % du CA HT encaissé depuis le 01/01/2023, après déduction des charges et frais perso, plus les factures émises non encaissées. Sans réintégration Urssaf ni marge, avec déduction de 2 200 € (1 200 € historiques + 1 000 € supplémentaires).">
               <span className="h-2 w-2 rounded-full bg-violet-400" aria-hidden />
               CSG (17,2 %){" "}
               <span className="font-medium tabular-nums text-ink-800 dark:text-white/85">
-                {formatEuro(csgComparaison172Eur)}
+                {formatEuro(coverage.csg172Eur)}
               </span>
             </span>
           </div>
-          <p className="mt-2 text-xs text-ink-500 dark:text-white/45">17,2 % depuis le 01/01/2023 · comparaison hors total</p>
           <div className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-ink-200/60 dark:bg-white/[0.08]">
             <div
               className="bg-sky-400 dark:bg-sky-400"
@@ -106,9 +89,9 @@ export function TaxLiabilityCard({
               aria-hidden
             />
             <div
-              className="bg-orange-400 dark:bg-orange-400"
-              style={{ width: `${(coverage.csgEur / breakdownTotal) * 100}%` }}
-              title={`CSG : ${formatEuro(coverage.csgEur)}`}
+              className="bg-violet-400 dark:bg-violet-400"
+              style={{ width: `${(coverage.csg172Eur / breakdownTotal) * 100}%` }}
+              title={`CSG (17,2 %) : ${formatEuro(coverage.csg172Eur)}`}
               aria-hidden
             />
           </div>
@@ -119,7 +102,7 @@ export function TaxLiabilityCard({
             />
           </div>
           <div className="mt-2 flex items-center justify-between gap-2 text-xs text-ink-500 dark:text-white/45">
-            <span>{styles.label}</span>
+            <span>{cashEur == null && coverage.totalLiabilityEur > 0 ? "Solde indisponible" : styles.label}</span>
             <span className="tabular-nums text-right">
               {coverage.coveragePct != null ? `${formatTruncatedPctFr(coverage.coveragePct)} % couvert` : "—"}
               {coverage.shortfallPct != null && coverage.shortfallPct > 0 ? (

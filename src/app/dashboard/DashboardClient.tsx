@@ -543,14 +543,6 @@ export function DashboardClient({
 
   const fmt = useDashboardDisplayFormat();
 
-  const taxLiabilityTrend = useMemo(() => {
-    const mom = currentHeroStats.momKpis;
-    if (!mom) return null;
-    return computeKpiTrend(currentHeroStats.detteTotaleDepuisDebutEur, mom.detteTotaleDepuisDebutEur, {
-      positiveIsGood: false
-    });
-  }, [currentHeroStats]);
-
   const billableActivity = useBillableActivity();
   const { sortedIsos: billableWorkDayIsos } = billableActivity;
 
@@ -1128,12 +1120,9 @@ export function DashboardClient({
             <TaxLiabilityCard
               cashEur={displayHeroStats.soldeQontoEur}
               vatEur={displayHeroStats.detteTvaDepuisDebutEur}
-              csgEur={displayHeroStats.detteCsgDepuisDebutEur}
-              csgComparaison172Eur={displayHeroStats.csgComparaison172Eur}
-              totalLiabilityEur={displayHeroStats.detteTotaleDepuisDebutEur}
+              csg172Eur={displayHeroStats.csgComparaison172Eur}
               statsReady={heroStatsReady && (demoMode || hiwayInvoicesState.invoices !== null)}
               formatEuro={fmt.euro}
-              trend={taxLiabilityTrend}
             />
           </div>
           <section aria-labelledby="dp-monthly-view">
