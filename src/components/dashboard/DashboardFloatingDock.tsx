@@ -4,31 +4,31 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRef, type ComponentProps, type MouseEvent } from "react";
 import {
-  Activity, ArrowUpRight, CircleEllipsis, CreditCard, Grid2X2, House, Landmark,
+  Activity, Building2, CircleEllipsis, CreditCard, House, Landmark,
   Navigation, Settings, ShoppingBasket, Sparkles, TrendingUp, Wallet, type LucideIcon
 } from "lucide-react";
 import { useOptionalDashboardSection } from "@/components/dashboard/DashboardSectionContext";
 
 type Destination = { key: string; href: string; label: string; short?: string; icon: LucideIcon };
 const professional: Destination[] = [
-  { key: "full", href: "/dashboard", label: "Vue d’ensemble", short: "Accueil", icon: Grid2X2 },
+  { key: "full", href: "/dashboard", label: "Vue d’ensemble", short: "Accueil", icon: House },
   { key: "activite", href: "/dashboard?section=activite", label: "Activité", icon: Activity },
-  { key: "valeur", href: "/dashboard?panel=valeur-reelle", label: "Valeur réelle", short: "Valeur", icon: Wallet },
+  { key: "valeur", href: "/dashboard?panel=valeur-reelle", label: "Valeur réelle", short: "Analyse", icon: Wallet },
   { key: "sasu", href: "/dashboard?section=sasu", label: "Flux de la SASU", icon: CreditCard },
   { key: "impots", href: "/dashboard?section=impots", label: "Fiscalité", icon: Landmark }
 ];
 const personal: Destination[] = [
   { key: "pilote", href: "/dashboard?section=pilote", label: "Budget personnel", short: "Budget", icon: Navigation },
   { key: "invest", href: "/dashboard?section=invest", label: "Investissements", icon: TrendingUp },
-  { key: "courses", href: "/dashboard?section=courses", label: "Courses", icon: ShoppingBasket },
-  { key: "lmnp", href: "/dashboard?panel=lmnp", label: "Immobilier LMNP", icon: House }
+  { key: "courses", href: "/dashboard?section=courses", label: "Courses", short: "Achats", icon: ShoppingBasket },
+  { key: "lmnp", href: "/dashboard?panel=lmnp", label: "Immobilier LMNP", icon: Building2 }
 ];
 const tools: Destination[] = [
   { key: "chat", href: "/dashboard?section=chat", label: "Assistant", icon: Sparkles },
   { key: "parametres", href: "/parametres", label: "Réglages", icon: Settings }
 ];
-const primary = [...professional.slice(0, 3), personal[0]];
-const secondary = [...professional.slice(3), ...personal.slice(1), ...tools];
+const primary = [professional[0], professional[2], professional[1], personal[2]];
+const secondary = [...professional.slice(3), ...personal.filter(item => item.key !== "courses"), ...tools];
 
 export function MonitoringNavLink({
   href,
@@ -79,7 +79,7 @@ function NavigationItem({
       aria-current={active ? "page" : undefined}
       onClick={onClick}
     >
-      <Icon aria-hidden="true" size={18} strokeWidth={active ? 2.2 : 1.8} />
+      <Icon aria-hidden="true" size={short ? 22 : 18} strokeWidth={active ? 2.1 : 1.8} />
       <span>{short && item.short ? item.short : item.label}</span>
     </MonitoringNavLink>
   );
@@ -90,18 +90,18 @@ export function DashboardFloatingDock({ fullNavigation = false }: { fullNavigati
   const menu = useRef<HTMLDetailsElement>(null);
   const closeMenu = () => { if (menu.current) menu.current.open = false; };
   return (
-    <nav className="dp-mobile-nav" aria-label="Navigation principale">
+    <nav className="dp-floating-dock" aria-label="Navigation principale">
       {primary.map(item => (
         <NavigationItem key={item.key} item={item} active={active === item.key} fullNavigation={fullNavigation} short onClick={closeMenu} />
       ))}
-      <details className="dp-more" ref={menu} onKeyDown={event => {
+      <details className="dp-more" data-active={secondary.some(item => item.key === active)} ref={menu} onKeyDown={event => {
         if (event.key === "Escape" && menu.current?.open) {
           closeMenu();
           menu.current?.querySelector("summary")?.focus();
         }
       }}>
         <summary className="dp-nav-link">
-          <CircleEllipsis aria-hidden="true" size={19} />
+          <CircleEllipsis aria-hidden="true" size={22} />
           <span>Plus</span>
         </summary>
         <div className="dp-more-panel">
@@ -112,35 +112,5 @@ export function DashboardFloatingDock({ fullNavigation = false }: { fullNavigati
         </div>
       </details>
     </nav>
-  );
-}
-
-export function DashboardDesktopSidebar({ fullNavigation = false }: { fullNavigation?: boolean }) {
-  const active = useActiveDestination();
-  return (
-    <aside className="dp-sidebar">
-      <MonitoringNavLink href="/dashboard" fullNavigation={fullNavigation} className="dp-sidebar-brand" aria-label="DigitPro Monitoring, accueil">
-        <span className="dp-brand-mark" aria-hidden="true"><Activity size={21} strokeWidth={2.2} /></span>
-        <span><strong>DigitPro</strong><small>MONITORING</small></span>
-      </MonitoringNavLink>
-      <nav className="dp-desktop-nav" aria-label="Navigation principale">
-        {[{ title: "Professionnel", entries: professional }, { title: "Personnel", entries: personal }].map(group => (
-          <div className="dp-nav-group" key={group.title}>
-            <p>{group.title}</p>
-            {group.entries.map(item => (
-              <NavigationItem key={item.key} item={item} active={active === item.key} fullNavigation={fullNavigation} />
-            ))}
-          </div>
-        ))}
-        <div className="dp-nav-group dp-nav-tools">
-          <p>Espace de travail</p>
-          {tools.map(item => <NavigationItem key={item.key} item={item} active={active === item.key} fullNavigation={fullNavigation} />)}
-        </div>
-      </nav>
-      <div className="dp-sidebar-foot">
-        <span><span aria-hidden="true" /> DigitPro Consulting</span>
-        <ArrowUpRight size={14} aria-hidden="true" />
-      </div>
-    </aside>
   );
 }

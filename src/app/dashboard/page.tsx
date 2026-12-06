@@ -31,7 +31,7 @@ const LMNPClient = nextDynamic(
   { loading: () => null }
 );
 import { Logo } from "@/components/ui/Logo";
-import { DashboardDesktopSidebar, DashboardFloatingDock } from "@/components/dashboard/DashboardFloatingDock";
+import { DashboardFloatingDock } from "@/components/dashboard/DashboardFloatingDock";
 import { DashboardSettingsSheet } from "@/components/dashboard/DashboardSettingsSheet";
 import { BillableActivityProvider } from "@/components/dashboard/BillableActivityContext";
 import { BILLABLE_CLIENT_TJM_HT, type BillableRatePeriod } from "@/lib/billable-client-days";
@@ -250,7 +250,6 @@ export default async function DashboardPage({
     >
     <Suspense fallback={null}>
       <DashboardSectionProvider key={`${user?.id??"demo"}:${demoMode}`} demoMode={demoMode}>
-        <DashboardDesktopSidebar fullNavigation={fullNavigation} />
         <DashboardSettingsSheet
           envMode={envMode}
           dataMode={dataMode}

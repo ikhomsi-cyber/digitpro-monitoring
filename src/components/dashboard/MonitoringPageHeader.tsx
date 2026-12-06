@@ -25,7 +25,7 @@ export function MonitoringPageHeader({ demoMode, lmnp }: { demoMode: boolean; lm
   const personal = ["private", "pilote", "invest", "courses", "lmnp"].includes(section);
   const StatusIcon = demoMode ? FlaskConical : LockKeyhole;
   return (
-    <header className="dp-page-header">
+    <header className="dp-page-header" data-section={section}>
       <div className="dp-breadcrumb">
         <span className="dp-mobile-brand" aria-hidden="true"><Activity size={16} strokeWidth={2.2} /></span>
         <span>DigitPro</span><span className="dp-breadcrumb-slash" aria-hidden="true">/</span>
