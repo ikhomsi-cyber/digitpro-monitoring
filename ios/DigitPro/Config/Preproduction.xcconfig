@@ -1,0 +1,6 @@
+// Standalone UI showcase. Never include Base.xcconfig or Local.xcconfig here.
+DIGITPRO_DISPLAY_NAME = DigitPro Préprod
+DIGITPRO_APP_GROUP =
+DIGITPRO_API_URL =
+SUPABASE_URL =
+SUPABASE_ANON_KEY =

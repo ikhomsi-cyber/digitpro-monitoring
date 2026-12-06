@@ -326,6 +326,7 @@ export function DashboardClient({
   const shouldComputeSasuPanel = dashboardSection === "sasu" || dashboardSection === "private";
   const refreshInFlightRef = useRef<Promise<boolean> | null>(null);
   const refreshDashboardTransactions = useCallback((): Promise<boolean> => {
+    if (demoMode) return Promise.resolve(false);
     if (refreshInFlightRef.current) return refreshInFlightRef.current;
     const request = (async () => {
       const res = await fetch("/api/dashboard/transactions", { cache: "no-store" });
@@ -347,10 +348,11 @@ export function DashboardClient({
     };
     void request.then(clearRequest, clearRequest);
     return request;
-  }, []);
+  }, [demoMode]);
 
   const onPersonalTransactionCategoryChange = useCallback(
     async (transactionId: string, category: string) => {
+      if (demoMode) return;
       const previous = transactions.find((tx) => tx.id === transactionId);
       if (!previous) return;
       setTransactions((current) =>
@@ -370,11 +372,12 @@ export function DashboardClient({
         });
       }
     },
-    [transactions]
+    [demoMode, transactions]
   );
 
   const onNdfArbitration = useCallback(
     async (tx: DashboardTx, decision: "ndf" | "not-ndf") => {
+      if (demoMode) return;
       const category =
         decision === "ndf"
           ? NDF_DIGITPRO_CATEGORY
@@ -399,11 +402,11 @@ export function DashboardClient({
         throw error;
       }
     },
-    []
+    [demoMode]
   );
 
   const pullRefreshEnabled =
-    dashboardSection === "full" || dashboardSection === "sasu";
+    !demoMode && (dashboardSection === "full" || dashboardSection === "sasu");
 
   const { refreshWithQontoSync } = useDashboardRemoteRefresh({
     refreshDashboardTransactions,
@@ -1112,7 +1115,7 @@ export function DashboardClient({
       progress={progress}
       refreshing={isRefreshing}
     />
-    <main id="dashboard-main" className="relative mt-0 scroll-mt-28 overflow-x-hidden sm:mt-2">
+    <main id="dashboard-main" className="relative mt-0 min-w-0 scroll-mt-28">
       <SectionThemeSync />
       <div className={clsx("w-full", dashboardSectionStack)}>
       {mountedSections.has("full") ? (
@@ -1120,38 +1123,49 @@ export function DashboardClient({
         className={clsx(dashboardSection !== "full" && "hidden", dashboardSectionStack)}
         aria-hidden={dashboardSection !== "full"}
       >
-          <RevolutBalanceHero stats={displayHeroStats} statsReady={heroStatsReady && (demoMode || hiwayInvoicesState.invoices !== null)} />
-          <RevolutInsightsSection
-            transactions={transactions}
-            bncYearTotalEur={displayHeroStats.bncYearTotalEur}
-            monthKey={overviewMonthKey}
-            onMonthChange={setOverviewMonthKey}
-          />
-          <TaxLiabilityCard
-            cashEur={displayHeroStats.soldeQontoEur}
-            vatEur={displayHeroStats.detteTvaDepuisDebutEur}
-            csgEur={displayHeroStats.detteCsgDepuisDebutEur}
-            csgComparaison172Eur={displayHeroStats.csgComparaison172Eur}
-            totalLiabilityEur={displayHeroStats.detteTotaleDepuisDebutEur}
-            statsReady={heroStatsReady && (demoMode || hiwayInvoicesState.invoices !== null)}
-            formatEuro={fmt.euro}
-            trend={taxLiabilityTrend}
-          />
-          <RevenueAllocationChart
-            allocation={selectedMonthAllocation}
-            formatEuro={fmt.euro}
-            formatInt={fmt.int}
-            trend={selectedMonthRevenueAllocationTrend}
-          />
-          <BncPaymentHistoryCard transactions={transactions} />
-          <CsgHistoryCard transactions={transactions} stats={displayHeroStats} />
-          <DashboardPremiumHero
-            stats={displayHeroStats}
-            transactions={transactions}
-            statsReady={heroStatsReady && (demoMode || hiwayInvoicesState.invoices !== null)}
-            contextMessage={heroContextMessage}
-            showContextBanner={showContextBanner}
-          />
+          <div className="dp-financial-grid">
+            <RevolutBalanceHero stats={displayHeroStats} statsReady={heroStatsReady && (demoMode || hiwayInvoicesState.invoices !== null)} />
+            <TaxLiabilityCard
+              cashEur={displayHeroStats.soldeQontoEur}
+              vatEur={displayHeroStats.detteTvaDepuisDebutEur}
+              csgEur={displayHeroStats.detteCsgDepuisDebutEur}
+              csgComparaison172Eur={displayHeroStats.csgComparaison172Eur}
+              totalLiabilityEur={displayHeroStats.detteTotaleDepuisDebutEur}
+              statsReady={heroStatsReady && (demoMode || hiwayInvoicesState.invoices !== null)}
+              formatEuro={fmt.euro}
+              trend={taxLiabilityTrend}
+            />
+          </div>
+          <section aria-labelledby="dp-monthly-view">
+            <div className="dp-section-heading"><p>ANALYSE</p><h2 id="dp-monthly-view">Le mois en un coup d’œil</h2></div>
+            <RevolutInsightsSection
+              transactions={transactions}
+              bncYearTotalEur={displayHeroStats.bncYearTotalEur}
+              monthKey={overviewMonthKey}
+              onMonthChange={setOverviewMonthKey}
+            />
+          </section>
+          <div className="dp-section-heading"><p>PILOTAGE</p><h2>Répartition et prévision</h2></div>
+          <div className="dp-financial-grid dp-financial-grid-equal">
+            <RevenueAllocationChart
+              allocation={selectedMonthAllocation}
+              formatEuro={fmt.euro}
+              formatInt={fmt.int}
+              trend={selectedMonthRevenueAllocationTrend}
+            />
+            <DashboardPremiumHero
+              stats={displayHeroStats}
+              transactions={transactions}
+              statsReady={heroStatsReady && (demoMode || hiwayInvoicesState.invoices !== null)}
+              contextMessage={heroContextMessage}
+              showContextBanner={showContextBanner}
+            />
+          </div>
+          <div className="dp-section-heading"><p>EXERCICE</p><h2>Historique professionnel</h2></div>
+          <div className="dp-financial-grid dp-financial-grid-equal">
+            <BncPaymentHistoryCard transactions={transactions} />
+            <CsgHistoryCard transactions={transactions} stats={displayHeroStats} />
+          </div>
       </div>
       ) : null}
       {mountedSections.has("activite") ? (

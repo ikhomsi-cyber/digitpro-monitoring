@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Shared with the web: emerald accent, petroleum background, SF typography.
+// DigitPro Monitoring: a quiet slate canvas, mint emphasis and SF typography.
 enum DP {
     static var isObsidian: Bool { UserDefaults.standard.string(forKey: "digitpro.colorTheme") == "obsidian" }
     static var isPearl: Bool { UserDefaults.standard.string(forKey: "digitpro.colorTheme") == "pearl" }
@@ -12,11 +12,11 @@ enum DP {
     static let ink = Color(hex: 0x152F36)
     static func background(_ scheme: ColorScheme) -> Color {
         if isObsidian { return Color(hex: 0x090A0C) }
-        return scheme == .dark ? Color(hex: isPearl ? 0x121820 : 0x03191F) : Color(hex: isPearl ? 0xF6F7F9 : 0xF5F5F7)
+        return scheme == .dark ? Color(hex: isPearl ? 0x121820 : 0x0C161F) : Color(hex: isPearl ? 0xF6F7F9 : 0xF3F6F7)
     }
     static func surface(_ scheme: ColorScheme) -> Color {
         if isObsidian { return Color(hex: 0x1B1D22) }
-        return scheme == .dark ? Color(hex: isPearl ? 0x26313F : 0x183740) : .white
+        return scheme == .dark ? Color(hex: isPearl ? 0x26313F : 0x142331) : .white
     }
     static func border(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color.white.opacity(0.085) : Color.black.opacity(0.055)
@@ -36,9 +36,9 @@ struct PageBackground: View {
         ZStack(alignment: .top) {
             DP.background(scheme)
             if scheme == .dark {
-                LinearGradient(colors: [Color(hex: DP.isObsidian ? 0x292A2E : DP.isPearl ? 0x334155 : 0x0C5361), Color(hex: DP.isObsidian ? 0x141519 : DP.isPearl ? 0x1F2937 : 0x06343D), DP.background(scheme)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 760)
-                RadialGradient(colors: [(DP.isObsidian ? DP.accent : .white).opacity(DP.isObsidian ? 0.06 : 0.11), .clear], center: .topLeading, startRadius: 0, endRadius: 420)
+                LinearGradient(colors: [Color(hex: DP.isObsidian ? 0x292A2E : DP.isPearl ? 0x273446 : 0x1B3541), Color(hex: DP.isObsidian ? 0x141519 : DP.isPearl ? 0x1F2937 : 0x111E2B), DP.background(scheme)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 530)
+                RadialGradient(colors: [(DP.isObsidian ? DP.accent : .white).opacity(DP.isObsidian ? 0.06 : 0.035), .clear], center: .topLeading, startRadius: 0, endRadius: 420)
             }
         }.ignoresSafeArea()
     }
@@ -60,8 +60,8 @@ struct PageScroll<Content: View>: View {
     init(@ViewBuilder content: () -> Content) { self.content = content() }
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 24) { content }
-                .frame(maxWidth: 720).padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 32)
+            LazyVStack(alignment: .leading, spacing: 23) { content }
+                .frame(maxWidth: 760).padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 32)
                 .frame(maxWidth: .infinity)
         }.scrollBounceBehavior(.always).background { PageBackground() }
     }
@@ -102,7 +102,7 @@ struct SectionHeading: View {
     var subtitle: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.system(.title3, design: .rounded, weight: .semibold))
+            Text(title).font(.system(.title3, design: .default, weight: .semibold)).accessibilityAddTraits(.isHeader)
             if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.secondary) }
         }
     }

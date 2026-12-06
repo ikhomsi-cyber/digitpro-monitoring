@@ -64,9 +64,9 @@ export function TaxLiabilityCard({
 
   return (
     <div className={dashboardInsightCard}>
-      <p className="text-sm text-ink-500 dark:text-white/50">Dettes fiscales</p>
-      <div className="mt-1 flex flex-wrap items-baseline gap-2">
-        <p className="font-display text-2xl font-semibold tabular-nums text-ink-900 dark:text-white">
+      <h2 className="dp-panel-title">Dettes fiscales</h2>
+      <div className="mt-2 flex flex-wrap items-baseline gap-2">
+        <p className="font-display text-3xl font-semibold tabular-nums text-ink-900 dark:text-white">
           {statsReady ? formatEuro(coverage.totalLiabilityEur) : "Calcul…"}
         </p>
         <KpiTrendBadge trend={trend} />

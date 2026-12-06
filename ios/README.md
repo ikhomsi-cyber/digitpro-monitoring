@@ -136,3 +136,27 @@ La nouvelle lecture `GET /api/mobile/v1/pilote` utilise le JWT mobile et le snap
 La carte utilise les contours Natural Earth embarqués, sans requête cartographique externe. Les îles espagnoles sont représentées par les contours 10m ; Minorque et Tenerife disposent d’un cadrage dédié. Les montants restent discrets à côté des pays, avec le détail des enveloppes et des postes au toucher. Le filtre par défaut est l’année courante à Paris.
 
 Recette : ouvrir Pilote, comparer octobre 2026 au web, sélectionner plusieurs types, passer en cumul annuel et vérifier la limite d’avril 2024 pour le loyer Maroc. Déplier Logement, vérifier les catégories et choisir Minorque puis l’enveloppe Grèce + Turquie sur la carte. Tester un mois sans données, le changement de compte, le thème clair/Obsidienne et VoiceOver. Les tests visuels et la session authentifiée sur simulateur/iPhone restent à effectuer par l’utilisateur selon la préférence ci-dessus. La distribution native et la publication de la nouvelle route mobile ne sont pas automatiques.
+
+## DigitPro Monitoring — recette visuelle iOS
+
+Le scheme partagé **DigitPro Preprod** ouvre une application SwiftUI autonome nommée **DigitPro Préprod**. Ses identifiants sont `fr.digitpro.ios.preprod` (app) et `fr.digitpro.ios.preprod.widget` (extension) : elle s'installe à côté de DigitPro sans la remplacer. Ce build **ne charge pas Local.xcconfig, n'utilise aucun App Group, n'ouvre aucune session et ne contacte ni Vercel ni Supabase**. Il utilise exclusivement des exemples fictifs, identifiés dans l'interface. L'extension est incluse à la compilation mais ne partage aucune donnée dans cette recette.
+
+### Tester depuis Xcode
+
+1. Ouvrir `ios/DigitPro iOS.xcodeproj` dans la branche de préproduction. Sélectionner le scheme **DigitPro Preprod**, pas **DigitPro**.
+2. Choisir un simulateur iOS installé. Pour un iPhone, le connecter et le déverrouiller, accepter « Se fier à cet ordinateur » au besoin et activer le mode développeur si Xcode le demande. Dans **Signing & Capabilities**, sélectionner son équipe Apple pour **les deux cibles dans la configuration Preproduction uniquement** si Xcode demande une équipe ou un profil.
+3. **⌘R**. L'app **DigitPro Préprod** doit afficher Accueil directement, sans formulaire de connexion.
+4. Essayer Accueil (six mois de CA et sélecteur VoiceOver, détails des provisions), Activité, filtres Entrées/Sorties, Prévisionnel/Patrimoine et clair/sombre dans Réglages. À 17,2 %, un montant négatif représente un excédent de couverture sur la donnée d'exemple. Aucune action n'écrit de données financières.
+5. Pour vérifier le layout, essayer un iPhone étroit, une taille de texte d'accessibilité et le mode sombre. Pour une future recette avec des données authentifiées, provisionner un backend et un compte distincts : **ne pas connecter ce build à la production**.
+
+Compilation sans signature :
+
+```sh
+xcodebuild -project 'ios/DigitPro iOS.xcodeproj' -scheme 'DigitPro Preprod' \
+  -configuration Preproduction -destination 'generic/platform=iOS' \
+  -derivedDataPath /tmp/digitpro-ios-preprod-build CODE_SIGNING_ALLOWED=NO build
+python3 ios/verify-preprod.py \
+  /tmp/digitpro-ios-preprod-build/Build/Products/Preproduction-iphoneos/DigitPro.app
+```
+
+L'installation sur iPhone requiert une signature Apple valide. Aucune distribution TestFlight ou App Store n'est déclenchée par le scheme.

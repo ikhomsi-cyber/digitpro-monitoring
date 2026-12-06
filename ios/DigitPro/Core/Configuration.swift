@@ -6,6 +6,10 @@ struct Configuration {
     let apiURL: URL
 
     static func load(bundle: Bundle = .main) throws -> Configuration {
+        #if DIGITPRO_PREPROD
+        // The showcase must never instantiate a real client, even if a local config exists.
+        throw ConfigurationError.offlineShowcase
+        #else
         func value(_ key: String) throws -> String {
             guard let value = bundle.object(forInfoDictionaryKey: key) as? String,
                   !value.isEmpty, !value.contains("$(") else { throw ConfigurationError.missing }
@@ -19,9 +23,15 @@ struct Configuration {
         }
         return try Configuration(supabaseURL: url("SUPABASE_URL"),
                                  supabaseKey: value("SUPABASE_ANON_KEY"), apiURL: url("DIGITPRO_API_URL"))
+        #endif
     }
 }
 enum ConfigurationError: LocalizedError {
-    case missing
-    var errorDescription: String? { "Configurez les adresses DigitPro et Supabase dans Local.xcconfig." }
+    case missing, offlineShowcase
+    var errorDescription: String? {
+        switch self {
+        case .missing: "Configurez les adresses DigitPro et Supabase dans Local.xcconfig."
+        case .offlineShowcase: "Préproduction hors ligne : les données affichées sont fictives."
+        }
+    }
 }
