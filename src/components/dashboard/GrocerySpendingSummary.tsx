@@ -1,11 +1,11 @@
 "use client";
 
+import { formatEur as currency } from "@/lib/format";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import type { groceryOrderSummary } from "@/lib/groceries/stats";
 import type { groceryInsights } from "@/lib/groceries/insights";
 import { useDashboardDisplayFormat } from "./DashboardDisplayFormatContext";
 
-const currency=new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR"});
 
 export function GrocerySpendingSummary({stats,insights,periodLabel,merchant,compact=false}:{
  compact?:boolean;
@@ -15,7 +15,7 @@ export function GrocerySpendingSummary({stats,insights,periodLabel,merchant,comp
  merchant:string;
 }){
  const fmt=useDashboardDisplayFormat();
- const money=(cents:number)=>fmt.dummy?fmt.euro(cents/100):currency.format(cents/100);
+ const money=(cents:number)=>fmt.dummy?fmt.euro(cents/100):currency(cents/100);
  const comparison=insights.comparison;
  const average=stats.pricedOrderCount?Math.round(stats.totalCents/stats.pricedOrderCount):null;
  return <section aria-label="Résumé des dépenses alimentaires" className={compact?"py-2":"relative overflow-hidden rounded-2xl border border-ink-200/50 bg-gradient-to-br from-white via-white to-emerald-50/40 px-5 py-5 sm:px-7 sm:py-6 dark:border-white/[.07] dark:from-white/[.035] dark:via-white/[.015] dark:to-emerald-400/[.025]"}>

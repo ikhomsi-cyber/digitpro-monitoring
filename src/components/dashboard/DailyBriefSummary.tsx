@@ -1,8 +1,8 @@
+import { formatEur as money } from "@/lib/format";
 import { ArrowUpRight, BriefcaseBusiness, ShieldCheck, ChevronDown, House } from "lucide-react";
 import type { BriefActivity } from "@/lib/daily-brief-activity";
 import type { BriefItem } from "@/lib/daily-financial-brief";
 
-const money = (value: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(value);
 const dateLabel = (date: string) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" }).format(new Date(`${date}T12:00:00Z`));
 const secondary = "text-xs leading-relaxed text-ink-500 dark:text-white/60";
 const change = (value: number | null | undefined) => value == null ? "" : ` · ${value > 0 ? "+" : ""}${value.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} % vs N−1 à date comparable`;

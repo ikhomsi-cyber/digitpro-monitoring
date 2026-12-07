@@ -1,5 +1,6 @@
 "use client";
 
+import { formatEur as formatEuro } from "@/lib/format";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -42,15 +43,6 @@ type Suggestion = {
 
 /** Catégories proposées en accès rapide sous l'action NDF principale. */
 const QUICK_SECONDARY_CATEGORIES = ["Repas dirigeant", "Repas d'affaire", "Matériel", "Mobile et Internet"];
-
-function formatEuro(amount: number, cents = true): string {
-  return new Intl.NumberFormat("fr-FR", {
-    style: "currency",
-    currency: "EUR",
-    minimumFractionDigits: cents ? 2 : 0,
-    maximumFractionDigits: cents ? 2 : 0
-  }).format(amount);
-}
 
 function formatDateLong(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -612,7 +604,7 @@ export function CategorisationClient({
 
         <div className="mt-4 grid gap-2.5 sm:grid-cols-4">
           <StatCard label="À traiter" value={String(transactions.length)} icon={ReceiptText} />
-          <StatCard label="Montant total" value={formatEuro(remainingAmount, false)} icon={CreditCard} />
+          <StatCard label="Montant total" value={formatEuro(remainingAmount)} icon={CreditCard} />
           <StatCard label="Validées (session)" value={String(validatedCount)} icon={Check} />
           <StatCard label="Exclues (session)" value={String(rejectedCount)} icon={Ban} />
         </div>

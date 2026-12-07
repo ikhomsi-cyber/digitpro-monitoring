@@ -1,5 +1,6 @@
 "use client";
 
+import { formatEur as currency } from "@/lib/format";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, TrendingUp } from "lucide-react";
 import type { GroceryOrder } from "@/lib/groceries/parser";
@@ -12,7 +13,6 @@ import { useDashboardDisplayFormat } from "./DashboardDisplayFormatContext";
 
 const panel="min-w-0 rounded-2xl border border-ink-200/50 bg-white/40 p-4 sm:p-5 dark:border-white/[.07] dark:bg-white/[.02]";
 const muted="text-ink-500 dark:text-white/45";
-const currency=new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",minimumFractionDigits:2,maximumFractionDigits:2});
 const monthLabel=(month:string,long=false)=>new Intl.DateTimeFormat("fr-FR",{month:long?"long":"short",...(long?{year:"numeric"}:{}),timeZone:"UTC"}).format(new Date(`${month}-01T12:00:00Z`));
 
 export function GroceryOverview({orders,insights,month,mode,onSelectMonth,productsLoading=false,historyVersion=0}:{historyVersion?:number;productsLoading?:boolean;orders:GroceryOrder[];insights:ReturnType<typeof groceryInsights>;month:string;mode:"month"|"year"|"all";onSelectMonth:(month:string)=>void}){
@@ -32,7 +32,7 @@ export function GroceryOverview({orders,insights,month,mode,onSelectMonth,produc
  const priceChanges=useMemo(()=>priceHistory?groceryProductPriceChanges(orders,priceHistory):new Map<string,ProductPriceChange>(),[orders,priceHistory]);
  const carrefourOrders=useMemo(()=>orders.filter(order=>order.merchant.toLowerCase()==="carrefour"),[orders]);
  const carrefourInsights=useMemo(()=>groceryCategoryTotals(carrefourOrders),[carrefourOrders]);
- const money=(cents:number)=>fmt.dummy?fmt.euro(cents/100):currency.format(cents/100);
+ const money=(cents:number)=>fmt.dummy?fmt.euro(cents/100):currency(cents/100);
  const max=Math.max(...insights.series.map(point=>point.totalCents),1);
  const gradient=carrefourInsights.categories.map((category,index,list)=>{const start=list.slice(0,index).reduce((sum,item)=>sum+item.totalCents,0)/carrefourInsights.itemTotalCents*100;return `${category.color} ${start}% ${start+category.totalCents/carrefourInsights.itemTotalCents*100}%`;}).join(",");
  return <div className="space-y-4" aria-label="Vue d’ensemble des achats alimentaires">
@@ -62,7 +62,7 @@ function GroceryCategoryRow({category,orders,totalCents,onOpen,priceChanges,pric
  const [open,setOpen]=useState(false);
  const fmt=useDashboardDisplayFormat();
  const products=useMemo(()=>open?groceryCategoryProducts(orders,category.name):[],[open,orders,category.name]);
- const money=(cents:number)=>fmt.dummy?fmt.euro(cents/100):currency.format(cents/100);
+ const money=(cents:number)=>fmt.dummy?fmt.euro(cents/100):currency(cents/100);
  return <details className="group/rayon py-3 first:pt-0 last:pb-0" onToggle={event=>{setOpen(event.currentTarget.open);if(event.currentTarget.open)onOpen();}}>
   <summary className="cursor-pointer list-none rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 [&::-webkit-details-marker]:hidden">
    <div className="flex items-center justify-between gap-3 text-xs"><span className="flex min-w-0 items-center gap-2 text-ink-600 dark:text-white/75"><ChevronRight size={14} aria-hidden="true" className="shrink-0 text-ink-400 transition-transform group-open/rayon:rotate-90"/><span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{backgroundColor:category.color}}/>{category.name}</span><span className="shrink-0 font-medium tabular-nums text-ink-800 dark:text-white/85">{money(category.totalCents)}</span></div>
