@@ -6,6 +6,7 @@
   color-scheme: light;
   --font-sans: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Helvetica", Arial, sans-serif;
   --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Helvetica", Arial, sans-serif;
+  --font-financial: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --app-accent: #10b981;
   --app-accent-deep: #059669;
   --app-accent-soft: rgba(16, 185, 129, 0.1);

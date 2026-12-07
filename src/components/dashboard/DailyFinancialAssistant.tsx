@@ -1,4 +1,5 @@
 "use client";
+import { formatEur as money } from "@/lib/format";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { ArrowUpRight, Gift, GraduationCap, House, Lightbulb, Loader2, ReceiptText, RefreshCw, Sparkles, X } from "lucide-react";
 import { DailyBriefSummary, DailyBriefActions } from "./DailyBriefSummary";
@@ -10,7 +11,6 @@ import { ActivityBriefVisual, HouseholdBriefVisual, TreasuryBriefVisual, Househo
 import type { HouseholdYearComparison } from "@/lib/daily-brief-household";
 import type { DailyBrief } from "@/lib/daily-financial-brief";
 type Brief=DailyBrief & {householdBreakdown?:{essential:number|null;combined:number|null};qontoBalance:number|null;householdHistory:HouseholdYearComparison[]};
-const money=(n:number)=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(n);
 const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 export function DailyFinancialAssistant({userId,demoMode}:{userId:string;demoMode:boolean}){
  const {section}=useDashboardSection();

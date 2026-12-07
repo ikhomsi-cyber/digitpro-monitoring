@@ -1,5 +1,6 @@
 "use client";
 
+import { formatEur as formatEuro } from "@/lib/format";
 import { useTransition } from "react";
 import { CalendarDays, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -15,14 +16,6 @@ export type BillableRatePeriod = {
   endDate: string | null;
   tjmHt: number;
 };
-
-function formatEuro(value: number): string {
-  return new Intl.NumberFormat("fr-FR", {
-    style: "currency",
-    currency: "EUR",
-    maximumFractionDigits: 0
-  }).format(value);
-}
 
 function formatDate(value: string): string {
   const [y, m, d] = value.split("-").map(Number);

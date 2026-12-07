@@ -1,7 +1,8 @@
 "use client";
 import type {ProductPriceChange} from '@/lib/groceries/product-price-changes';
 import {useDashboardDisplayFormat} from './DashboardDisplayFormatContext';
-const money=(n:number)=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n/100),date=(s:string)=>s.split('-').reverse().join('/');
+import { formatEur } from "@/lib/format";
+const money=(n:number)=>formatEur(n/100),date=(s:string)=>s.split('-').reverse().join('/');
 export function ProductPriceEvolution({change,loading}:{change?:ProductPriceChange;loading:boolean}){
  const fmt=useDashboardDisplayFormat();if(fmt.dummy)return null;
  if(loading)return <p className="mt-2 text-[10px] text-ink-400" role="status">Comparaison des prix…</p>;

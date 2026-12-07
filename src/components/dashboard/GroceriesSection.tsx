@@ -19,7 +19,6 @@ import { groceryOrderSummary } from "@/lib/groceries/stats";
 import { useDashboardDisplayFormat } from "./DashboardDisplayFormatContext";
 import { useDashboardSection } from "./DashboardSectionContext";
 import { dashboardPanelTitle,dashboardPanelSub } from "@/lib/dashboard-surfaces";
-const groceryEuro = new Intl.NumberFormat("fr-FR", {style:"currency",currency:"EUR",minimumFractionDigits:2,maximumFractionDigits:2});
 export function GroceriesSection({demoMode}:{demoMode:boolean}){
  const fmt=useDashboardDisplayFormat();const {searchParams}=useDashboardSection();
  const loadedProducts=useRef(new Set<string>());
@@ -107,7 +106,7 @@ export function GroceriesSection({demoMode}:{demoMode:boolean}){
   for(const order of periodOrders){const total=totals.get(order.merchant)??{name:order.merchant,totalCents:0,count:0};total.totalCents+=order.totalCents??0;total.count++;totals.set(order.merchant,total);}
   return [...totals.values()].sort((a,b)=>b.totalCents-a.totalCents);
  },[periodOrders]);
- const euro=(cents:number)=>fmt.dummy?fmt.euro(cents/100):groceryEuro.format(cents/100);
+ const euro=(cents:number)=>fmt.euro(cents/100);
  if(loading)return <PersonalPageSkeleton kind="courses"/>;
  return <section className="space-y-4 pb-28 md:pb-8" aria-label="Courses · achats alimentaires">
   <GroceryHero totalCents={stats.totalCents} periodLabel={periodMode==="all"?"Tout l’historique":periodLabel} merchant={merchant} loading={loading} unpriced={!!stats.orderCount&&!stats.pricedOrderCount}/>

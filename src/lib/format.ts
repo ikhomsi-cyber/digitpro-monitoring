@@ -1,19 +1,21 @@
-export const eur = new Intl.NumberFormat("fr-FR", {
-  style: "currency",
-  currency: "EUR",
-  maximumFractionDigits: 0
+/** Montants de l’interface : groupement par virgule, point décimal et euro après le nombre. */
+const euroDigits = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  // Évite « -0.00 € » après arrondi, sans masquer les centimes négatifs.
+  signDisplay: "negative"
 });
 
-export function formatEur(value: number) {
-  return eur.format(value);
+export function formatEur(value: number): string {
+  return Number.isFinite(value) ? `${euroDigits.format(value)}\u00a0€` : "—";
 }
 
-export function formatSignedEur(value: number) {
-  const sign = value > 0 ? "+" : value < 0 ? "−" : "";
-  return `${sign}${formatEur(Math.abs(value))}`;
+export function formatSignedEur(value: number): string {
+  const formatted = formatEur(value);
+  return value >= 0.005 && Number.isFinite(value) ? `+${formatted}` : formatted;
 }
 
-/** Axe Y des graphiques : compact au-delà de ~1 k€, sinon montant entier. */
+/** Les axes restent compacts pour tenir sur mobile ; les infobulles affichent les centimes. */
 const eurAxisCompact = new Intl.NumberFormat("fr-FR", {
   style: "currency",
   currency: "EUR",
@@ -21,10 +23,6 @@ const eurAxisCompact = new Intl.NumberFormat("fr-FR", {
   maximumFractionDigits: 1
 });
 
-export function formatEurChartAxis(value: number) {
-  if (!Number.isFinite(value)) return "";
-  const a = Math.abs(value);
-  if (a > 0 && a < 1000) return eur.format(value);
-  return eurAxisCompact.format(value);
+export function formatEurChartAxis(value: number): string {
+  return Number.isFinite(value) ? eurAxisCompact.format(value) : "";
 }
-

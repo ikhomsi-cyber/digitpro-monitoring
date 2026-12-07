@@ -1,8 +1,8 @@
+import { formatEur as money } from "@/lib/format";
 import type { HouseholdYearComparison } from "@/lib/daily-brief-household";
 import { ArrowUpRight, CalendarDays, CarFront, House, ReceiptText, ShieldCheck, TrendingUp, Utensils, Wallet } from "lucide-react";
 import type { BriefActivity } from "@/lib/daily-brief-activity";
 import type { PiloteCompensation } from "@/lib/pilote";
-const money=(value:number)=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(value);
 const percent=(value:number)=>Math.min(100,Math.max(0,Number.isFinite(value)?value:0));
 const coverage=(cash:number,debt:number)=>debt>0?percent(cash/debt*100):cash>=0?100:0;
 const familyIcons={rent:House,transport:CarFront,ndf:ReceiptText,food:Utensils,other:Wallet};
