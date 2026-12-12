@@ -28,7 +28,12 @@ const tools: Destination[] = [
   { key: "parametres", href: "/parametres", label: "Réglages", icon: Settings }
 ];
 const primary = [professional[0], professional[2], professional[1], personal[2]];
-const secondary = [...professional.slice(3), ...personal.filter(item => item.key !== "courses"), ...tools];
+const menuGroups = [
+  { label: "Professionnel", items: professional.slice(3) },
+  { label: "Personnel", items: personal.filter(item => item.key !== "courses") },
+  { label: "Outils", items: tools }
+];
+const secondary = menuGroups.flatMap(group => group.items);
 
 export function MonitoringNavLink({
   href,
@@ -106,9 +111,16 @@ export function DashboardFloatingDock({ fullNavigation = false }: { fullNavigati
         </summary>
         <div className="dp-more-panel">
           <p>Explorer DigitPro</p>
-          {secondary.map(item => (
-            <NavigationItem key={item.key} item={item} active={active === item.key} fullNavigation={fullNavigation} onClick={closeMenu} />
-          ))}
+          <div className="dp-more-groups">
+            {menuGroups.map(group => (
+              <div key={group.label} role="group" aria-label={group.label} className="dp-more-group">
+                <p>{group.label}</p>
+                {group.items.map(item => (
+                  <NavigationItem key={item.key} item={item} active={active === item.key} fullNavigation={fullNavigation} onClick={closeMenu} />
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       </details>
     </nav>
