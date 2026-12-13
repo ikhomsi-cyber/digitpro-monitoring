@@ -3,7 +3,6 @@ import "./monitoring.css";
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
 import { AppLaunchOverlay } from "@/components/ui/AppLaunchOverlay";
-import { APP_LAUNCH_BG_LIGHT } from "@/lib/app-launch-theme";
 import { APP_APPEARANCE_BOOTSTRAP } from "@/lib/app-color-theme";
 
 
@@ -29,7 +28,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fr" suppressHydrationWarning>
       <head>
         <meta name="color-scheme" content="light dark" />
-        <meta name="theme-color" content={APP_LAUNCH_BG_LIGHT} />
         <script dangerouslySetInnerHTML={{ __html: APP_APPEARANCE_BOOTSTRAP }} />
         <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
         <link rel="manifest" href="/site.webmanifest" />

@@ -109,5 +109,10 @@ export const APP_APPEARANCE_BOOTSTRAP = `try {
   root.style.colorScheme = dark ? 'dark' : 'light';
   root.style.backgroundColor = dark ? palette.darkBackground : palette.light;
   var meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', dark ? palette.darkChrome : palette.light);
+  if (!meta) {
+    meta = document.createElement('meta');
+    meta.setAttribute('name', 'theme-color');
+    document.head.appendChild(meta);
+  }
+  meta.setAttribute('content', dark ? palette.darkChrome : palette.light);
 } catch {}`;
