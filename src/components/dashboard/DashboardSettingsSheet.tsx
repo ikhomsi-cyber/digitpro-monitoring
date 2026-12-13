@@ -140,7 +140,7 @@ export function DashboardSettingsSheet(props: Props) {
           />
           <div
             className={clsx(
-              "absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[2rem] border-t border-ink-200/80 bg-[#f4f7f8] shadow-[0_-24px_80px_-24px_rgba(0,0,0,0.55)] dark:border-cyan-100/[0.14] dark:bg-[#122635]",
+              "absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[2rem] border-t border-[var(--dp-line)] bg-[var(--dp-surface)] shadow-[0_-24px_80px_-24px_rgba(0,0,0,0.55)]",
               dragging ? "transition-none" : "transition-transform duration-300 ease-out",
               show ? "translate-y-0" : "translate-y-full"
             )}
@@ -186,7 +186,7 @@ export function DashboardSettingsSheet(props: Props) {
                 onClick={close}
                 className="mt-5 flex items-center gap-3 rounded-3xl border border-ink-200 bg-white p-5 text-left shadow-[0_14px_54px_-28px_rgba(0,0,0,0.2)] transition hover:bg-ink-50 dark:border-white/[0.08] dark:bg-white/[0.04] dark:hover:bg-white/[0.07]"
               >
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-500/10 text-emerald-700 ring-1 ring-emerald-500/15 dark:text-emerald-300">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[var(--dp-accent-soft)] text-[var(--dp-accent)] ring-1 ring-[var(--dp-line)]">
                   <CalendarClock className="h-5 w-5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">

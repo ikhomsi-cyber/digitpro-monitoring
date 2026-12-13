@@ -8,10 +8,10 @@
   --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Helvetica", Arial, sans-serif;
   --font-financial: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --app-accent: #10b981;
-  --app-accent-deep: #059669;
+  --app-accent-deep: #047857;
   --app-accent-soft: rgba(16, 185, 129, 0.1);
   --app-accent-glow: rgba(16, 185, 129, 0.55);
-  --app-page-light: #f5f5f7;
+  --app-page-light: #edf7f2;
 }
 
 html[data-color-theme="sapphire"] {
@@ -85,13 +85,13 @@ html {
 }
 
 html.dark {
-  --pg-base: #06242b;
-  --pg-grad-top: #0c5361;
-  --pg-grad-mid: #06343d;
-  --pg-grad-bot: #03191f;
-  --pg-glow-1: rgba(24, 160, 176, 0.45);
-  --pg-glow-2: rgba(45, 212, 191, 0.18);
-  --pg-glow-3: rgba(14, 116, 144, 0.24);
+  --pg-base: #102b21;
+  --pg-grad-top: #124633;
+  --pg-grad-mid: #123226;
+  --pg-grad-bot: #0b211a;
+  --pg-glow-1: rgba(16, 185, 129, 0.34);
+  --pg-glow-2: rgba(52, 211, 153, 0.14);
+  --pg-glow-3: rgba(5, 150, 105, 0.18);
   --pg-page-bg:
     radial-gradient(900px 620px at 50% -28%, var(--pg-glow-1), transparent 62%),
     radial-gradient(760px 520px at 10% 2%, var(--pg-glow-2), transparent 54%),

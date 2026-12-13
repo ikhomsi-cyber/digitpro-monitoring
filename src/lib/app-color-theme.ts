@@ -1,3 +1,5 @@
+import { DARK_MODE_LOCAL_STORAGE_KEY } from "./dark-mode-flag";
+
 export const APP_COLOR_THEME_STORAGE_KEY = "digitpro-color-theme";
 
 export const APP_COLOR_THEMES = [
@@ -56,7 +58,7 @@ export type AppColorTheme = (typeof APP_COLOR_THEMES)[number]["id"];
 export const DEFAULT_APP_COLOR_THEME: AppColorTheme = "emerald";
 
 const APP_THEME_COLOR_VALUES: Record<AppColorTheme, { light: string; darkBackground: string; darkChrome: string }> = {
-  emerald: { light: "#F5F5F7", darkBackground: "#03191f", darkChrome: "#0c5361" },
+  emerald: { light: "#EDF7F2", darkBackground: "#0B211A", darkChrome: "#124633" },
   sapphire: { light: "#F5F7FF", darkBackground: "#07152f", darkChrome: "#123f7a" },
   amethyst: { light: "#F8F5FF", darkBackground: "#1c1033", darkChrome: "#4c277a" },
   coral: { light: "#FFF6F5", darkBackground: "#2a1119", darkChrome: "#74293d" },
@@ -86,3 +88,26 @@ export function appThemeBackgroundColor(theme: AppColorTheme, dark: boolean): st
 export function appThemeUsesDark(theme: AppColorTheme, requestedDark: boolean): boolean {
   return theme !== "cloud" && requestedDark;
 }
+
+/** Same palette and preference rules at first paint and after a settings change. */
+export const APP_APPEARANCE_BOOTSTRAP = `try {
+  var root = document.documentElement;
+  var path = window.location.pathname;
+  var monitoring = path === '/dashboard' || path.startsWith('/dashboard/') || path === '/categorisation';
+  var read = function(key) { try { return window.localStorage.getItem(key); } catch { return null; } };
+  var themes = ${JSON.stringify(APP_THEME_COLOR_VALUES)};
+  var id = read(${JSON.stringify(APP_COLOR_THEME_STORAGE_KEY)});
+  if (!Object.prototype.hasOwnProperty.call(themes, id)) id = ${JSON.stringify(DEFAULT_APP_COLOR_THEME)};
+  var savedDark = read(${JSON.stringify(DARK_MODE_LOCAL_STORAGE_KEY)});
+  var preferredDark = savedDark === null ? monitoring : savedDark === '1';
+  var dark = id !== 'cloud' && preferredDark;
+  var palette = themes[id];
+  root.dataset.colorTheme = id;
+  root.dataset.preferredDark = preferredDark ? '1' : '0';
+  root.classList.toggle('dark', dark);
+  root.classList.toggle('privacy-blur', read('privacyBlur') === '1');
+  root.style.colorScheme = dark ? 'dark' : 'light';
+  root.style.backgroundColor = dark ? palette.darkBackground : palette.light;
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', dark ? palette.darkChrome : palette.light);
+} catch {}`;

@@ -1,49 +1,52 @@
-/* Bleu lagon : interface DigitPro, indépendante des écrans de connexion. */
+/* Monitoring uses the selected app palette; financial status colors stay semantic. */
 :root {
-  --dp-canvas: #eaf3fa;
-  --dp-surface: #f9fcff;
-  --dp-ink: #0c2739;
-  --dp-muted: #405b6e;
-  --dp-line: #c9dce9;
-  --dp-accent: #046caa;
-  --dp-accent-soft: #dceffa;
-  --dp-glow: rgb(33 156 233 / .23);
+  --dp-canvas: var(--app-page-light);
+  --dp-surface: color-mix(in srgb, white 91%, var(--dp-canvas));
+  --dp-ink: color-mix(in srgb, #111827 91%, var(--app-accent-deep));
+  --dp-muted: color-mix(in srgb, #475569 90%, var(--app-accent-deep));
+  --dp-line: color-mix(in srgb, #dce2e6 83%, var(--app-accent));
+  --dp-accent: color-mix(in srgb, var(--app-accent-deep) 87%, #182321);
+  --dp-accent-soft: color-mix(in srgb, white 87%, var(--app-accent));
+  --dp-glow: color-mix(in srgb, var(--app-accent) 24%, transparent);
+  --dp-top: color-mix(in srgb, var(--dp-canvas) 91%, var(--app-accent));
   --dp-radius: 24px;
-  --dp-panel-shadow: 0 14px 40px -30px rgb(15 73 111 / .5);
-  --dp-dock-surface: rgb(16 41 61 / .94);
-  --dp-dock-line: rgb(156 205 238 / .38);
-  --dp-dock-ink: #f0f8ff;
-  --dp-dock-active: #8ae0ff;
-  --dp-dock-active-bg: #214f70;
+  --dp-panel-shadow: 0 14px 40px -30px color-mix(in srgb, var(--app-accent-deep) 45%, transparent);
+  --dp-deep: color-mix(in srgb, var(--app-accent-deep) 65%, #101712);
+  --dp-feature-mid: color-mix(in srgb, var(--app-accent-deep) 42%, #101a18);
+  --dp-feature-end: color-mix(in srgb, var(--app-accent-deep) 22%, #101a18);
+  --dp-feature-halo: color-mix(in srgb, var(--app-accent) 42%, transparent);
+  --dp-on-feature: color-mix(in srgb, white 86%, var(--app-accent));
+  --dp-on-feature-accent: color-mix(in srgb, white 66%, var(--app-accent));
+  --dp-dock-surface: color-mix(in srgb, var(--dp-feature-end) 96%, transparent);
+  --dp-dock-line: color-mix(in srgb, var(--dp-on-feature-accent) 38%, transparent);
+  --dp-dock-ink: var(--dp-on-feature);
+  --dp-dock-active: var(--dp-on-feature-accent);
+  --dp-dock-active-bg: color-mix(in srgb, var(--app-accent-deep) 52%, var(--dp-feature-end));
 }
 html.dark {
-  --dp-canvas: #0c1e2c;
-  --dp-surface: #182b3a;
-  --dp-ink: #f4f9ff;
-  --dp-muted: #b0c5d4;
-  --dp-line: #304858;
-  --dp-accent: #79d8ff;
-  --dp-accent-soft: #203d54;
-  --dp-glow: rgb(4 149 238 / .78);
+  --dp-canvas: var(--pg-grad-bot);
+  --dp-surface: color-mix(in srgb, var(--dp-canvas) 92%, white);
+  --dp-ink: color-mix(in srgb, white 96%, var(--app-accent));
+  --dp-muted: color-mix(in srgb, #bdc5cc 92%, var(--app-accent));
+  --dp-line: color-mix(in srgb, var(--dp-canvas) 78%, #8f9ca5);
+  --dp-accent: color-mix(in srgb, white 43%, var(--app-accent));
+  --dp-accent-soft: color-mix(in srgb, var(--dp-surface) 85%, var(--app-accent));
+  --dp-glow: var(--pg-glow-1);
+  --dp-top: var(--pg-grad-top);
   --dp-panel-shadow: 0 17px 36px -32px rgb(0 8 18 / .85);
 }
 
-/* The blue glow begins at the top edge; analytic cards scroll on the navy canvas. */
-html:has(.dp-workspace) { background-color: var(--dp-canvas) !important; }
+/* Paint the same palette behind the safe areas and the scrolling cards. */
+html:has(.dp-workspace) { background-color: var(--dp-canvas); }
 body:has(.dp-workspace) .app-page-background {
   display: block;
   position: fixed;
   inset: calc(-1 * env(safe-area-inset-top, 0px)) 0 calc(-1 * env(safe-area-inset-bottom, 0px));
   z-index: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse min(78vw, 66rem) 23rem at 36% -7rem,
+  background: radial-gradient(ellipse min(86vw, 70rem) 23rem at 36% -7rem,
       var(--dp-glow) 0%, transparent 100%),
-    linear-gradient(180deg, #d9eefa 0, var(--dp-canvas) 19rem);
-}
-html.dark body:has(.dp-workspace) .app-page-background {
-  background: radial-gradient(ellipse min(100vw, 74rem) 22rem at 34% -7rem,
-      var(--dp-glow) 0%, transparent 97%),
-    linear-gradient(180deg, #113c57 0, var(--dp-canvas) 18rem);
+    linear-gradient(180deg, var(--dp-top) 0, var(--dp-canvas) 19rem);
 }
 
 .premium-dashboard-page.dp-workspace {
@@ -61,6 +64,14 @@ html.dark body:has(.dp-workspace) .app-page-background {
   outline: 2px solid var(--dp-accent);
   outline-offset: 3px;
 }
+.dp-workspace :is(.surface-card, .surface-glass) {
+  background-color: var(--dp-surface);
+  border-color: var(--dp-line);
+}
+.dp-workspace .dashboard-chart-surface {
+  --chart-fade: var(--dp-surface);
+  --chart-dot-stroke: var(--dp-line);
+}
 .dp-page-header { margin-bottom: clamp(1.25rem, 3vw, 2.45rem); }
 .dp-breadcrumb {
   display: flex;
@@ -77,8 +88,8 @@ html.dark body:has(.dp-workspace) .app-page-background {
   display: inline-grid;
   flex: none;
   place-items: center;
-  color: #a4e7ff;
-  background: #13557c;
+  color: var(--dp-on-feature-accent);
+  background: var(--dp-deep);
   border-radius: .65rem;
 }
 .dp-mobile-brand { width: 1.75rem; height: 1.75rem; }
@@ -123,8 +134,8 @@ html.dark body:has(.dp-workspace) .app-page-background {
 }
 .dp-status { color: var(--dp-muted); background: var(--dp-surface); }
 .dp-status[data-demo="true"] { color: var(--dp-accent); background: var(--dp-accent-soft); }
-.dp-command { min-height: 2.75rem; color: #f3fbff; background: #12577f; border-color: #2e7ca7; }
-.dp-command:hover { color: #fff; background: #146b9c; }
+.dp-command { min-height: 2.75rem; color: var(--dp-on-feature); background: var(--dp-deep); border-color: var(--dp-dock-line); }
+.dp-command:hover { color: #fff; background: color-mix(in srgb, var(--dp-deep) 84%, var(--app-accent)); }
 .dp-section-heading { margin: 1.75rem 0 .6rem; }
 .dp-section-heading p {
   margin: 0 0 .25rem;
@@ -189,11 +200,11 @@ html.dark body:has(.dp-workspace) .app-page-background {
   min-width: 0;
   min-height: 15.75rem;
   border-radius: var(--dp-radius);
-  border: 1px solid rgb(112 201 255 / .4);
-  background: radial-gradient(90% 130% at 36% -24%, #148bd5 0, transparent 77%),
-    linear-gradient(150deg, #125478 0%, #12334a 53%, #112532 100%);
-  box-shadow: 0 18px 48px -29px rgb(0 43 75 / .78);
-  color: #f2faff;
+  border: 1px solid var(--dp-dock-line);
+  background: radial-gradient(90% 130% at 36% -24%, var(--dp-feature-halo) 0, transparent 77%),
+    linear-gradient(150deg, var(--dp-deep) 0%, var(--dp-feature-mid) 53%, var(--dp-feature-end) 100%);
+  box-shadow: 0 18px 48px -29px color-mix(in srgb, var(--dp-feature-end) 73%, transparent);
+  color: var(--dp-on-feature);
 }
 .dp-cash::before,
 .dp-cash::after {
@@ -207,26 +218,26 @@ html.dark body:has(.dp-workspace) .app-page-background {
   right: -9rem;
   width: 24rem;
   aspect-ratio: 1;
-  border: 1px solid rgb(174 223 255 / .21);
+  border: 1px solid color-mix(in srgb, var(--dp-on-feature-accent) 21%, transparent);
   border-radius: 50%;
-  box-shadow: 0 0 0 2.2rem rgb(171 223 255 / .052), 0 0 0 4.5rem rgb(171 223 255 / .042), 0 0 0 6.7rem rgb(171 223 255 / .028);
+  box-shadow: 0 0 0 2.2rem rgb(255 255 255 / .052), 0 0 0 4.5rem rgb(255 255 255 / .042), 0 0 0 6.7rem rgb(255 255 255 / .028);
 }
 .dp-cash::after {
   inset: 0;
-  background: radial-gradient(circle, rgb(227 247 255 / .18) .74px, transparent .9px) 0 0 / 8px 8px;
+  background: radial-gradient(circle, rgb(255 255 255 / .18) .74px, transparent .9px) 0 0 / 8px 8px;
   mask-image: radial-gradient(ellipse at 99% 3%, #000 0, transparent 59%);
 }
 .dp-cash-body { padding: clamp(1rem, 3vw, 1.7rem); }
 .dp-cash-label, .dp-cash-caption, .dp-cash-breakdown dt { display: flex; align-items: center; gap: .55rem; }
-.dp-cash-label h2 { margin: 0; font-size: .9rem; font-weight: 635; color: #dceefd; }
+.dp-cash-label h2 { margin: 0; font-size: .9rem; font-weight: 635; color: var(--dp-on-feature); }
 .dp-cash-icon {
   display: inline-grid;
   place-items: center;
   width: 2.4rem;
   height: 2.4rem;
-  color: #a7e6ff;
-  background: rgb(222 243 255 / .11);
-  border: 1px solid rgb(222 243 255 / .16);
+  color: var(--dp-on-feature-accent);
+  background: rgb(255 255 255 / .11);
+  border: 1px solid rgb(255 255 255 / .16);
   border-radius: .7rem;
 }
 /* Chiffres droits de largeur fixe, comme dans la référence iOS. */
@@ -246,13 +257,13 @@ html.dark body:has(.dp-workspace) .app-page-background {
   letter-spacing: -.032em;
   overflow-wrap: anywhere;
 }
-.dp-cash-caption { color: #c3dcee; font-size: .75rem; font-weight: 600; }
+.dp-cash-caption { color: var(--dp-on-feature); font-size: .75rem; font-weight: 600; }
 .dp-cash-caption > span:first-child { display: inline-flex; align-items: center; gap: .4rem; }
 .dp-cash-caption > span:first-child > span {
-  width: .44rem; height: .44rem; border-radius: 50%; background: #7bdcff;
+  width: .44rem; height: .44rem; border-radius: 50%; background: var(--dp-on-feature-accent);
 }
 .dp-cash-caption > span:last-child {
-  border-inline-start: 1px solid rgb(226 245 255 / .25);
+  border-inline-start: 1px solid rgb(255 255 255 / .25);
   padding-inline-start: .55rem;
   font-variant-numeric: tabular-nums;
 }
@@ -260,16 +271,16 @@ html.dark body:has(.dp-workspace) .app-page-background {
   display: grid;
   min-width: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-top: 1px solid rgb(222 243 255 / .16);
-  background: rgb(2 21 38 / .24);
+  border-top: 1px solid rgb(255 255 255 / .16);
+  background: rgb(0 0 0 / .24);
 }
 .dp-cash-breakdown div { min-width: 0; padding: .85rem clamp(.8rem, 2vw, 1.6rem) 1rem; }
-.dp-cash-breakdown div + div { border-inline-start: 1px solid rgb(222 243 255 / .16); }
-.dp-cash-breakdown dt { min-height: 1.45rem; color: #cfe8f9; font-size: .76rem; font-weight: 620; }
+.dp-cash-breakdown div + div { border-inline-start: 1px solid rgb(255 255 255 / .16); }
+.dp-cash-breakdown dt { min-height: 1.45rem; color: var(--dp-on-feature); font-size: .76rem; font-weight: 620; }
 .dp-cash-breakdown dt svg { flex: none; }
 .dp-cash-breakdown dd {
   margin-top: .13rem;
-  color: #9ce4ff;
+  color: var(--dp-on-feature-accent);
   font-size: clamp(1rem, 2.15vw, 1.45rem);
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -291,7 +302,7 @@ html.dark body:has(.dp-workspace) .app-page-background {
   background: var(--dp-dock-surface);
   border: 1px solid var(--dp-dock-line);
   border-radius: 999px;
-  box-shadow: inset 0 1px 0 rgb(217 244 255 / .13), 0 12px 34px rgb(3 18 31 / .35);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .13), 0 12px 34px rgb(0 0 0 / .35);
   -webkit-backdrop-filter: blur(22px) saturate(145%);
   backdrop-filter: blur(22px) saturate(145%);
 }
