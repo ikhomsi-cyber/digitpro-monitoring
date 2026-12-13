@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRef, type ComponentProps, type MouseEvent } from "react";
 import {
-  Activity, Building2, CircleEllipsis, CreditCard, House, Landmark,
+  Activity, Building2, CircleEllipsis, CreditCard, House, Landmark, LoaderCircle,
   Navigation, Settings, ShoppingBasket, Sparkles, TrendingUp, Wallet, type LucideIcon
 } from "lucide-react";
 import { useOptionalDashboardSection } from "@/components/dashboard/DashboardSectionContext";
@@ -20,35 +20,32 @@ const professional: Destination[] = [
 const personal: Destination[] = [
   { key: "pilote", href: "/dashboard?section=pilote", label: "Budget personnel", short: "Budget", icon: Navigation },
   { key: "invest", href: "/dashboard?section=invest", label: "Investissements", icon: TrendingUp },
-  { key: "courses", href: "/dashboard?section=courses", label: "Courses", short: "Achats", icon: ShoppingBasket },
+  { key: "courses", href: "/dashboard?section=courses", label: "Courses", icon: ShoppingBasket },
   { key: "lmnp", href: "/dashboard?panel=lmnp", label: "Immobilier LMNP", icon: Building2 }
 ];
 const tools: Destination[] = [
   { key: "chat", href: "/dashboard?section=chat", label: "Assistant", icon: Sparkles },
   { key: "parametres", href: "/parametres", label: "Réglages", icon: Settings }
 ];
-const primary = [professional[0], professional[2], professional[1], personal[2]];
+const primary = [professional[0], professional[2], professional[1], personal[0]];
 const menuGroups = [
   { label: "Professionnel", items: professional.slice(3) },
-  { label: "Personnel", items: personal.filter(item => item.key !== "courses") },
+  { label: "Personnel", items: personal.filter(item => item.key !== "pilote") },
   { label: "Outils", items: tools }
 ];
 const secondary = menuGroups.flatMap(group => group.items);
 
 export function MonitoringNavLink({
   href,
-  fullNavigation = false,
   onClick,
   ...props
-}: Omit<ComponentProps<typeof Link>, "href"> & { href: string; fullNavigation?: boolean }) {
+}: Omit<ComponentProps<typeof Link>, "href"> & { href: string }) {
   const section = useOptionalDashboardSection();
-  const pathname = usePathname();
   const onNavigation = (event: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(event);
     if (
       event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
-      event.altKey || event.shiftKey || fullNavigation || !pathname?.startsWith("/dashboard") ||
-      !href.startsWith("/dashboard") || !section || href.includes("panel=lmnp")
+      event.altKey || event.shiftKey || !section?.canNavigateWithinDashboard(href)
     ) return;
     event.preventDefault();
     section.navigateWithinDashboard(href);
@@ -71,33 +68,38 @@ function useActiveDestination() {
 }
 
 function NavigationItem({
-  item, active, fullNavigation, short, onClick
+  item, active, short, onClick
 }: {
-  item: Destination; active: boolean; fullNavigation: boolean; short?: boolean; onClick?: () => void;
+  item: Destination; active: boolean; short?: boolean; onClick?: () => void;
 }) {
-  const Icon = item.icon;
   return (
     <MonitoringNavLink
       href={item.href}
-      fullNavigation={fullNavigation}
       className="dp-nav-link"
       aria-current={active ? "page" : undefined}
       onClick={onClick}
     >
-      <Icon aria-hidden="true" size={short ? 22 : 18} strokeWidth={active ? 2.1 : 1.8} />
+      <DestinationIcon icon={item.icon} size={short ? 22 : 18} active={active} />
       <span>{short && item.short ? item.short : item.label}</span>
     </MonitoringNavLink>
   );
 }
 
-export function DashboardFloatingDock({ fullNavigation = false }: { fullNavigation?: boolean }) {
+function DestinationIcon({ icon: Icon, size, active }: { icon: LucideIcon; size: number; active: boolean }) {
+  const { pending } = useLinkStatus();
+  return pending
+    ? <LoaderCircle aria-hidden="true" size={size} className="motion-safe:animate-spin" />
+    : <Icon aria-hidden="true" size={size} strokeWidth={active ? 2.1 : 1.8} />;
+}
+
+export function DashboardFloatingDock() {
   const active = useActiveDestination();
   const menu = useRef<HTMLDetailsElement>(null);
   const closeMenu = () => { if (menu.current) menu.current.open = false; };
   return (
     <nav className="dp-floating-dock" aria-label="Navigation principale">
       {primary.map(item => (
-        <NavigationItem key={item.key} item={item} active={active === item.key} fullNavigation={fullNavigation} short onClick={closeMenu} />
+        <NavigationItem key={item.key} item={item} active={active === item.key} short onClick={closeMenu} />
       ))}
       <details className="dp-more" data-active={secondary.some(item => item.key === active)} ref={menu} onKeyDown={event => {
         if (event.key === "Escape" && menu.current?.open) {
@@ -116,7 +118,7 @@ export function DashboardFloatingDock({ fullNavigation = false }: { fullNavigati
               <div key={group.label} role="group" aria-label={group.label} className="dp-more-group">
                 <p>{group.label}</p>
                 {group.items.map(item => (
-                  <NavigationItem key={item.key} item={item} active={active === item.key} fullNavigation={fullNavigation} onClick={closeMenu} />
+                  <NavigationItem key={item.key} item={item} active={active === item.key} onClick={closeMenu} />
                 ))}
               </div>
             ))}

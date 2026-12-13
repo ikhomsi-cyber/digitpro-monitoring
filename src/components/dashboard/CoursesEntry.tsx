@@ -3,16 +3,15 @@ import {PersonalPageSkeleton} from "./PersonalPageSkeleton";
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { GroceryGiftCards } from "./GroceryGiftCards";
 import { GroceriesSection } from "./GroceriesSection";
 import { useDashboardSection } from "./DashboardSectionContext";
 
-export function CoursesContent({ demoMode, ownerId }: { demoMode: boolean; ownerId?: string }) {
-  return <div className="space-y-4"><GroceryGiftCards demoMode={demoMode} ownerId={ownerId} /><GroceriesSection demoMode={demoMode} /></div>;
+export function CoursesContent({ demoMode }: { demoMode: boolean }) {
+  return <GroceriesSection demoMode={demoMode} />;
 }
 
 /** Direct Courses entry avoids loading bank history and unrelated dashboard modules. */
-export function CoursesEntry({ demoMode, ownerId }: { demoMode: boolean; ownerId?: string }) {
+export function CoursesEntry({ demoMode }: { demoMode: boolean }) {
   const router = useRouter();
   const { section } = useDashboardSection();
   useEffect(() => {
@@ -23,6 +22,6 @@ export function CoursesEntry({ demoMode, ownerId }: { demoMode: boolean; ownerId
     window.dispatchEvent(new Event("digitpro:dashboard-ready"));
   }, []);
   return section === "courses"
-    ? <CoursesContent demoMode={demoMode} ownerId={ownerId} />
+    ? <CoursesContent demoMode={demoMode} />
     : <PersonalPageSkeleton kind={section==='invest'?'invest':'pilote'}/>;
 }
