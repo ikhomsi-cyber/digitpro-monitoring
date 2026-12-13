@@ -155,7 +155,7 @@ const BillableDaysCalendarBlock = dynamic(
 
 const AssistantChatSection = dynamic(()=>import("@/components/dashboard/AssistantChatSection").then(mod=>mod.AssistantChatSection), {loading:()=> <p role="status">Chargement du chat…</p>});
 const InvestSection = dynamic(() => import("@/components/dashboard/InvestSection").then(mod => mod.InvestSection), {loading:()=> <PersonalPageSkeleton kind="invest"/> });
-const GroceriesSection = dynamic(() => import("@/components/dashboard/GroceriesSection").then(mod => mod.GroceriesSection), { loading:()=> <PersonalPageSkeleton kind="courses"/> });
+const CoursesContent = dynamic(() => import("@/components/dashboard/CoursesEntry").then(mod => mod.CoursesContent), { loading: () => <PersonalPageSkeleton kind="courses" /> });
 const PiloteSection = dynamic(() => import("@/components/dashboard/PiloteSection").then(mod => mod.PiloteSection), { loading:()=> <PersonalPageSkeleton kind="pilote"/> });
 
 const ValeurReelleClient = dynamic(
@@ -227,6 +227,7 @@ import type { HiwayInvoice } from "@/lib/gmail/hiway-invoice-parser";
 
 export function DashboardClient({
   syncKey,
+  ownerId,
   initialTransactions,
   initialHiwayInvoices,
   transactionYearBounds,
@@ -239,6 +240,7 @@ export function DashboardClient({
   syncFullHistoryOnMount = false
 }: {
   syncKey: string;
+  ownerId?: string;
   initialTransactions: DashboardTx[];
   initialHiwayInvoices?: HiwayInvoice[];
   /** Années min/max sur toute la table (Supabase) ; évite de n’afficher que les années du lot chargé (ex. 5000 dernières lignes). */
@@ -1183,7 +1185,7 @@ export function DashboardClient({
         />
       </div>
       ) : null}
-      {mountedSections.has("courses") ? <div className={clsx(dashboardSection !== "courses" && "hidden")} aria-hidden={dashboardSection !== "courses"}><GroceriesSection demoMode={demoMode} /></div> : null}
+      {mountedSections.has("courses") ? <div className={clsx(dashboardSection !== "courses" && "hidden")} aria-hidden={dashboardSection !== "courses"}>{dashboardSection === "courses" ? <CoursesContent demoMode={demoMode} ownerId={ownerId} /> : null}</div> : null}
       {mountedSections.has("chat") ? <div className={clsx(dashboardSection !== "chat" && "hidden")} aria-hidden={dashboardSection !== "chat"}><AssistantChatSection demoMode={demoMode}/></div> : null}
       {mountedSections.has("invest") ? <div className={clsx(dashboardSection !== "invest" && "hidden")} aria-hidden={dashboardSection !== "invest"}><InvestSection demoMode={demoMode}/></div> : null}
       {mountedSections.has("pilote") ? <div className={clsx(dashboardSection !== "pilote" && "hidden")} aria-hidden={dashboardSection !== "pilote"}><PiloteSection loadData={loadPiloteData} demoMode={demoMode} onImported={refreshDashboardTransactions} /></div> : null}
