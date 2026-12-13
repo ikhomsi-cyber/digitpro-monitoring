@@ -1185,7 +1185,7 @@ export function DashboardClient({
         />
       </div>
       ) : null}
-      {mountedSections.has("courses") ? <div className={clsx(dashboardSection !== "courses" && "hidden")} aria-hidden={dashboardSection !== "courses"}>{dashboardSection === "courses" ? <CoursesContent demoMode={demoMode} ownerId={ownerId} /> : null}</div> : null}
+      {mountedSections.has("courses") ? <div className={clsx(dashboardSection !== "courses" && "hidden")} aria-hidden={dashboardSection !== "courses"}>{dashboardSection === "courses" ? <CoursesContent demoMode={demoMode} /> : null}</div> : null}
       {mountedSections.has("chat") ? <div className={clsx(dashboardSection !== "chat" && "hidden")} aria-hidden={dashboardSection !== "chat"}><AssistantChatSection demoMode={demoMode}/></div> : null}
       {mountedSections.has("invest") ? <div className={clsx(dashboardSection !== "invest" && "hidden")} aria-hidden={dashboardSection !== "invest"}><InvestSection demoMode={demoMode}/></div> : null}
       {mountedSections.has("pilote") ? <div className={clsx(dashboardSection !== "pilote" && "hidden")} aria-hidden={dashboardSection !== "pilote"}><PiloteSection loadData={loadPiloteData} demoMode={demoMode} onImported={refreshDashboardTransactions} /></div> : null}

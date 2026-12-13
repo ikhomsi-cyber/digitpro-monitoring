@@ -122,11 +122,12 @@ export function DashboardSettingsSheet(props: Props) {
       <button
         type="button"
         onClick={() => setOpen(true)}
+        data-pull-refresh-ignore
         aria-label="Paramètres de l’application"
         aria-haspopup="dialog"
         aria-expanded={open}
         title="Paramètres"
-        className="dp-mobile-settings"
+        className="dp-topbar-button"
       >
         <Settings className="h-[20px] w-[20px]" strokeWidth={1.9} aria-hidden />
       </button>

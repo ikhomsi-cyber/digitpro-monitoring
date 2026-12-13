@@ -32,6 +32,7 @@ const LMNPClient = nextDynamic(
 );
 import { Logo } from "@/components/ui/Logo";
 import { DashboardFloatingDock } from "@/components/dashboard/DashboardFloatingDock";
+import { dashboardEntry } from "@/lib/dashboard-route";
 import { DashboardSettingsSheet } from "@/components/dashboard/DashboardSettingsSheet";
 import { BillableActivityProvider } from "@/components/dashboard/BillableActivityContext";
 import { BILLABLE_CLIENT_TJM_HT, type BillableRatePeriod } from "@/lib/billable-client-days";
@@ -76,7 +77,6 @@ function dashboardTransactionsSyncKey(transactions: readonly DashboardTx[]): str
   return `${transactions.length}:${(hash >>> 0).toString(36)}`;
 }
 
-import { parseDashboardPanelParam } from "@/lib/dashboard-panel";
 
 /** Always evaluate Supabase env + session at request time. */
 export const dynamic = "force-dynamic";
@@ -88,12 +88,17 @@ export default async function DashboardPage({
 }) {
   const sp = await searchParams;
   const initialDashboardScope = parseDashboardScopeParam(sp);
-  const initialDashboardPanel = parseDashboardPanelParam(sp);
-  const showLmnpPanel = initialDashboardPanel === "lmnp";
-  const section = Array.isArray(sp.section) ? sp.section[0] : sp.section;
-  const coursesOnly = !showLmnpPanel && (section === "courses" || section === "cours") && sp.panel !== "valeur-reelle";
-  const investOnly = !showLmnpPanel && section === "invest" && sp.panel !== "valeur-reelle";
-  const chatOnly = !showLmnpPanel && section === "chat" && sp.panel !== "valeur-reelle";
+  const entryParams = new URLSearchParams();
+  for (const key of ["panel", "section"] as const) {
+    const value = sp[key];
+    if (typeof value === "string") entryParams.set(key, value);
+    else if (value?.[0]) entryParams.set(key, value[0]);
+  }
+  const entry = dashboardEntry(entryParams);
+  const showLmnpPanel = entry === "lmnp";
+  const coursesOnly = entry === "courses";
+  const investOnly = entry === "invest";
+  const chatOnly = entry === "chat";
   const personalEntry = coursesOnly || investOnly || chatOnly;
   reportSupabaseEnvDiagnostics("app/dashboard/page");
 
@@ -232,7 +237,6 @@ export default async function DashboardPage({
   const showContextBanner = envMode === "DEMO" || demoPreferenceOn;
   const dummyDataActive = isDashboardDummyDataActive(cookieStore);
   const billableTjmHt = initialBillableTjmHt ?? BILLABLE_CLIENT_TJM_HT;
-  const fullNavigation = showLmnpPanel || chatOnly || investOnly || coursesOnly;
   const persistBillableToSupabase = dataMode === "SUPABASE" && envMode === "SUPABASE";
 
   return (
@@ -249,7 +253,10 @@ export default async function DashboardPage({
       initialAnnualRevenueTargetHt={initialAnnualRevenueTargetHt}
     >
     <Suspense fallback={null}>
-      <DashboardSectionProvider key={`${user?.id??"demo"}:${demoMode}`} demoMode={demoMode}>
+      <DashboardSectionProvider key={`${user?.id??"demo"}:${demoMode}`} demoMode={demoMode} entry={entry}>
+    <div data-page="dashboard" className="premium-dashboard-page dp-workspace">
+      <MonitoringPageHeader demoMode={demoMode} lmnp={showLmnpPanel} controls={<>
+        {user ? <DailyFinancialAssistant key={user.id} userId={user.id} demoMode={demoMode} /> : null}
         <DashboardSettingsSheet
           envMode={envMode}
           dataMode={dataMode}
@@ -263,9 +270,7 @@ export default async function DashboardPage({
           powensPersonalSyncEnabled={powensPersonalSyncEnabled}
           powensPrimaryImportAxis={powensPrimaryAxis}
         />
-    <div data-page="dashboard" className="premium-dashboard-page dp-workspace">
-      <MonitoringPageHeader demoMode={demoMode} lmnp={showLmnpPanel} />
-      {user ? <DailyFinancialAssistant key={user.id} userId={user.id} demoMode={demoMode} /> : null}
+      </>} />
       {showLmnpPanel ? (
         <LMNPClient
           analysis={analyzeLmnp(transactions)}
@@ -277,7 +282,7 @@ export default async function DashboardPage({
       ) : investOnly ? (
         <InvestEntry demoMode={demoMode} />
       ) : coursesOnly ? (
-        <CoursesEntry demoMode={demoMode} ownerId={user?.id} />
+        <CoursesEntry demoMode={demoMode} />
       ) : (
             <DashboardClient
               syncKey={syncKey}
@@ -295,7 +300,7 @@ export default async function DashboardPage({
             />
       )}
 
-      <DashboardFloatingDock fullNavigation={fullNavigation} />
+      <DashboardFloatingDock />
 
       <footer className="mt-10 flex flex-col gap-2 border-t border-ink-200/80 pt-5 text-xs text-ink-500 dark:border-white/[0.08] dark:text-white/40 sm:flex-row sm:items-center sm:justify-between">
         {(envMode === "DEMO" || demoPreferenceOn || dummyDataActive) ? (

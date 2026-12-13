@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Activity, ArrowUpRight, FlaskConical, LayoutDashboard, LockKeyhole } from "lucide-react";
 import { useOptionalDashboardSection } from "./DashboardSectionContext";
 import { MonitoringNavLink } from "./DashboardFloatingDock";
@@ -18,7 +19,7 @@ const copy = {
   lmnp: { title: "Immobilier LMNP", description: "Suivez la performance et les charges de votre location." }
 };
 
-export function MonitoringPageHeader({ demoMode, lmnp }: { demoMode: boolean; lmnp: boolean }) {
+export function MonitoringPageHeader({ demoMode, lmnp, controls }: { demoMode: boolean; lmnp: boolean; controls?: ReactNode }) {
   const context = useOptionalDashboardSection();
   const section = lmnp ? "lmnp" : context?.section ?? "full";
   const { title, description } = copy[section];
@@ -26,10 +27,13 @@ export function MonitoringPageHeader({ demoMode, lmnp }: { demoMode: boolean; lm
   const StatusIcon = demoMode ? FlaskConical : LockKeyhole;
   return (
     <header className="dp-page-header" data-section={section}>
-      <div className="dp-breadcrumb">
-        <span className="dp-mobile-brand" aria-hidden="true"><Activity size={16} strokeWidth={2.2} /></span>
-        <span>DigitPro</span><span className="dp-breadcrumb-slash" aria-hidden="true">/</span>
-        <span>{personal ? "Espace personnel" : "Espace professionnel"}</span>
+      <div className="dp-topbar">
+        <div className="dp-breadcrumb">
+          <span className="dp-mobile-brand" aria-hidden="true"><Activity size={16} strokeWidth={2.2} /></span>
+          <span>DigitPro</span><span className="dp-breadcrumb-slash" aria-hidden="true">/</span>
+          <span className="dp-breadcrumb-scope">{personal ? "Espace personnel" : "Espace professionnel"}</span>
+        </div>
+        {controls ? <div className="dp-topbar-controls">{controls}</div> : null}
       </div>
       <div className="dp-page-heading">
         <div className="dp-page-title">
