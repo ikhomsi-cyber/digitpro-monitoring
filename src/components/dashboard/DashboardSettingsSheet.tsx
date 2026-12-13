@@ -83,6 +83,15 @@ export function DashboardSettingsSheet(props: Props) {
     setDragY(0);
   }, [close, dragY, dragging]);
 
+  const handleDragCancel = useCallback((event: PointerEvent<HTMLDivElement>) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    setDragging(false);
+    setDragY(0);
+    suppressNextClick.current = false;
+  }, []);
+
   const handleClickCapture = useCallback((event: MouseEvent<HTMLDivElement>) => {
     if (!suppressNextClick.current) return;
     suppressNextClick.current = false;
@@ -145,13 +154,14 @@ export function DashboardSettingsSheet(props: Props) {
               show ? "translate-y-0" : "translate-y-full"
             )}
             style={show ? { transform: `translateY(${dragY}px)` } : undefined}
-            onPointerDown={handleDragStart}
-            onPointerMove={handleDragMove}
-            onPointerUp={handleDragEnd}
-            onPointerCancel={handleDragEnd}
-            onClickCapture={handleClickCapture}
           >
             <div
+              // Capture only on the grip; capturing presses on the sheet steals clicks from nested controls.
+              onPointerDown={handleDragStart}
+              onPointerMove={handleDragMove}
+              onPointerUp={handleDragEnd}
+              onPointerCancel={handleDragCancel}
+              onClickCapture={handleClickCapture}
               className={clsx(
                 "flex shrink-0 touch-none flex-col items-center pt-2.5",
                 dragging ? "cursor-grabbing" : "cursor-grab"
