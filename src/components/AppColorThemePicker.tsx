@@ -28,10 +28,11 @@ export function AppColorThemePicker() {
   const selectTheme = useCallback((nextTheme: AppColorTheme) => {
     const root = document.documentElement;
     root.dataset.colorTheme = nextTheme;
-    let preferredDark=root.classList.contains("dark");
+    let preferredDark = root.dataset.preferredDark === "1";
     try {
       window.localStorage.setItem(APP_COLOR_THEME_STORAGE_KEY, nextTheme);
-      preferredDark=window.localStorage.getItem(DARK_MODE_LOCAL_STORAGE_KEY)==="1";
+      const savedDark = window.localStorage.getItem(DARK_MODE_LOCAL_STORAGE_KEY);
+      if (savedDark !== null) preferredDark = savedDark === "1";
     } catch {
       /* Le changement reste actif pour la session en cours. */
     }
@@ -47,7 +48,7 @@ export function AppColorThemePicker() {
         </span>
         <span>
           <span className="block text-sm font-semibold text-ink-900 dark:text-white">Couleur de l’application</span>
-          <span className="block text-xs text-ink-500 dark:text-white/45">Palettes premium inspirées de la finance moderne</span>
+          <span className="block text-xs text-ink-500 dark:text-white/45">S’applique au tableau de bord et à la navigation</span>
         </span>
       </div>
 
@@ -62,7 +63,7 @@ export function AppColorThemePicker() {
               aria-checked={selected}
               onClick={() => selectTheme(option.id)}
               className={clsx(
-                "relative flex min-h-[4.5rem] items-center gap-3 rounded-2xl border p-3 text-left transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#0a2b32]",
+                "relative flex min-h-[4.5rem] items-center gap-3 rounded-2xl border p-3 text-left transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white focus-visible:ring-[var(--dp-accent)] dark:focus-visible:ring-offset-[var(--dp-surface)]",
                 selected
                   ? "border-[var(--app-accent)] bg-[var(--app-accent-soft)] shadow-[0_10px_24px_-18px_var(--app-accent-glow)]"
                   : "border-ink-200 bg-white hover:border-ink-300 dark:border-white/[0.1] dark:bg-white/[0.04] dark:hover:bg-white/[0.07]"

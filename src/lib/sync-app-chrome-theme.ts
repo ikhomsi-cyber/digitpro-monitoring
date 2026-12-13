@@ -10,6 +10,7 @@ export function syncAppChromeTheme(dark: boolean): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   const appTheme = parseAppColorTheme(root.dataset.colorTheme);
+  root.dataset.preferredDark = dark ? "1" : "0";
   dark = appThemeUsesDark(appTheme, dark);
   root.classList.toggle("dark",dark);
   root.style.colorScheme = dark ? "dark" : "light";
