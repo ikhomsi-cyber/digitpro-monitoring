@@ -277,10 +277,11 @@ export default async function DashboardPage({
       ) : investOnly ? (
         <InvestEntry demoMode={demoMode} />
       ) : coursesOnly ? (
-        <CoursesEntry demoMode={demoMode} />
+        <CoursesEntry demoMode={demoMode} ownerId={user?.id} />
       ) : (
             <DashboardClient
               syncKey={syncKey}
+              ownerId={user?.id}
               initialTransactions={transactions}
               initialHiwayInvoices={initialHiwayInvoices}
               transactionYearBounds={transactionYearBounds}
