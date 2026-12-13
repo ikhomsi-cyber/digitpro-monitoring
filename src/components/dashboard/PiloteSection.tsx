@@ -7,6 +7,7 @@ import { dashboardInsightCard } from "@/lib/dashboard-surfaces";
 import { gmailOAuthErrorMessage } from "@/lib/gmail/oauth-errors";
 import { GmailAccountPicker } from "./GmailAccountPicker";
 import type { GmailAccount } from "@/lib/gmail/accounts";
+import { PiloteTaxHistory } from "./PiloteTaxHistory";
 import { PiloteMonthlyComparison } from "./PiloteMonthlyComparison";
 import { buildPiloteMonthlyComparison, type PiloteComparisonAtDate } from "@/lib/bankin/pilote-comparison";
 import { PilotePocketSummary } from "./PilotePocketSummary";
@@ -15,38 +16,6 @@ import type { PiloteDaily } from "@/lib/bankin/pilote-daily";
 import dynamic from "next/dynamic";
 import type { PiloteDashboardData } from "@/lib/bankin/pilote-loader";
 const PiloteTravelMap = dynamic(() => import("./PiloteTravelMap").then(module => module.PiloteTravelMap), { ssr: false });
-function PiloteTaxHistory({ months }: { months: PiloteMonth[] }) {
-  const fmt = useDashboardDisplayFormat();
-  const scroll = useRef<HTMLDivElement>(null);
-  const years = useMemo(() => {
-    const totals = new Map<string, number>();
-    for (const month of months) {
-      const year = month.month.slice(0, 4);
-      totals.set(year, (totals.get(year) ?? 0) + Math.round(filterPiloteExpenses(month, "taxes").expenses * 100));
-    }
-    return [...totals].sort(([a], [b]) => a.localeCompare(b));
-  }, [months]);
-  const latest = years.at(-1)?.[0];
-  const max = Math.max(1, ...years.map(([, cents]) => cents));
-  useEffect(() => {
-    const chart = scroll.current;
-    if (chart) chart.scrollLeft = chart.scrollWidth - chart.clientWidth;
-  }, [latest, fmt.dummy]);
-  return <section className={dashboardInsightCard} aria-label="Historique des impôts payés">
-    <h3 className="text-base font-semibold">Impôts payés par année</h3>
-    <p className="mt-1 text-xs text-ink-500 dark:text-white/60">Dépenses classées « Impôts » dans Pilote, sur tout l’historique importé.</p>
-    {fmt.dummy ? <p className="mt-3 text-xs text-ink-500 dark:text-white/60">Graphique masqué.</p> : <div ref={scroll} className="mt-4 overflow-x-auto pb-2" tabIndex={0} aria-label="Faire défiler les années">
-      <ul className="flex min-w-max gap-2">
-        {years.map(([year, cents]) => <li key={year} className="flex min-w-[4.5rem] flex-1 flex-col items-center justify-end gap-2 px-1 tabular-nums">
-          <span className="whitespace-nowrap text-xs font-medium">{fmt.euro(cents / 100)}</span>
-          <span aria-hidden="true" className={`w-8 rounded-t-md ${year === latest ? "bg-emerald-500" : "bg-emerald-500/40"}`} style={{ height: Math.max(2, cents / max * 104) }} />
-          <span className="text-xs text-ink-500 dark:text-white/60">{year}</span>
-        </li>)}
-      </ul>
-    </div>}
-  </section>;
-}
-
 function DeferredPiloteTravel({months,period}:{months:PiloteMonth[];period:string}) {
   const target=useRef<HTMLDivElement>(null);
   const [visible,setVisible]=useState(false);
