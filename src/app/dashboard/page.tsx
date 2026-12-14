@@ -49,6 +49,7 @@ import {
   powensPersonalSyncUiEnabled,
   powensPrimaryImportAxis
 } from "@/lib/powens/config";
+import { DashboardShellReady } from "@/components/dashboard/DashboardShellReady";
 import { MonitoringPageHeader } from "@/components/dashboard/MonitoringPageHeader";
 import { DashboardDummyDataProvider } from "@/components/dashboard/DashboardDisplayFormatContext";
 import { isDashboardDummyDataActive } from "@/lib/dashboard-dummy-data-preference";
@@ -99,7 +100,6 @@ export default async function DashboardPage({
   const coursesOnly = entry === "courses";
   const investOnly = entry === "invest";
   const chatOnly = entry === "chat";
-  const personalEntry = coursesOnly || investOnly || chatOnly;
   reportSupabaseEnvDiagnostics("app/dashboard/page");
 
   const envMode = getSupabaseRuntimeMode();
@@ -134,7 +134,99 @@ export default async function DashboardPage({
     );
   }
 
-  const demoTransactions: DashboardTx[] = getMonitoringDemoTransactions().map((t) => ({
+  const demoMode = dataMode === "DEMO" || demoPreferenceOn;
+  const showDarkModeToggle = isDarkModeUiEnabled();
+  const powensCloudEnabled = isPowensCloudConfigured();
+  const powensPersonalSyncEnabled = powensCloudEnabled && powensPersonalSyncUiEnabled();
+  const powensPrimaryAxis = powensPrimaryImportAxis();
+  const dummyDataActive = isDashboardDummyDataActive(cookieStore);
+
+  return (
+    <DashboardDummyDataProvider active={dummyDataActive}>
+    <Suspense fallback={null}>
+      <DashboardSectionProvider key={`${user?.id??"demo"}:${demoMode}`} demoMode={demoMode} entry={entry}>
+    <div data-page="dashboard" className="premium-dashboard-page dp-workspace">
+      <MonitoringPageHeader demoMode={demoMode} lmnp={showLmnpPanel} controls={<>
+        {user ? <DailyFinancialAssistant key={user.id} userId={user.id} demoMode={demoMode} /> : null}
+        <DashboardSettingsSheet
+          envMode={envMode}
+          dataMode={dataMode}
+          demoPreferenceOn={demoPreferenceOn}
+          showDummyDataToggle={envMode === "SUPABASE"}
+          showDarkModeToggle={showDarkModeToggle}
+          showLogout={envMode !== "DEMO"}
+          userEmail={user?.email}
+          canWrite={dataMode === "SUPABASE"}
+          powensCloudEnabled={powensCloudEnabled}
+          powensPersonalSyncEnabled={powensPersonalSyncEnabled}
+          powensPrimaryImportAxis={powensPrimaryAxis}
+        />
+      </>} />
+      <DashboardShellReady />
+      {chatOnly ? <ChatEntry demoMode={demoMode} /> :
+        investOnly ? <InvestEntry demoMode={demoMode} /> :
+        coursesOnly ? <CoursesEntry demoMode={demoMode} /> : (
+          <Suspense fallback={<DashboardOpeningPlaceholder />}>
+            <DashboardFinancialContent
+              dataMode={dataMode} demoPreferenceOn={demoPreferenceOn} supabase={supabase}
+              userId={user?.id} initialDashboardScope={initialDashboardScope} showLmnpPanel={showLmnpPanel}
+            />
+          </Suspense>
+        )}
+
+      <DashboardFloatingDock />
+
+      <footer className="mt-10 flex flex-col gap-2 border-t border-ink-200/80 pt-5 text-xs text-ink-500 dark:border-white/[0.08] dark:text-white/40 sm:flex-row sm:items-center sm:justify-between">
+        {(envMode === "DEMO" || demoPreferenceOn || dummyDataActive) ? (
+        <div className="flex items-center gap-2">
+          <Logo size={20} withWordmark={false} />
+          <span>
+            {envMode === "DEMO"
+              ? "Mode démo (mock) · ne remplace pas un conseil comptable."
+              : demoPreferenceOn
+                ? "Mode démo volontaire · données fictives."
+                : "Affichage masqué : montants fictifs."}
+          </span>
+        </div>
+        ) : <span aria-hidden />}
+        <span className="font-medium text-ink-500 dark:text-white/45">
+          © {new Date().getFullYear()} DigitPro. Conçu par Iliass KHOMSI.
+        </span>
+      </footer>
+    </div>
+      </DashboardSectionProvider>
+    </Suspense>
+    </DashboardDummyDataProvider>
+  );
+}
+
+
+function DashboardOpeningPlaceholder() {
+  return (
+    <div role="status" className="dp-financial-grid">
+      <span className="sr-only">Chargement des données financières</span>
+      {[0, 1].map((card) => (
+        <div key={card} aria-hidden="true" className="dp-panel min-h-44 sm:min-h-56 motion-safe:animate-pulse">
+          <div className="h-4 w-28 rounded bg-[var(--dp-accent-soft)]" />
+          <div className="mt-4 h-10 w-40 max-w-full rounded-xl bg-[var(--dp-accent-soft)]" />
+          <div className="mt-5 h-3 w-24 rounded bg-[var(--dp-accent-soft)]" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+async function DashboardFinancialContent({
+  dataMode, demoPreferenceOn, supabase, userId, initialDashboardScope, showLmnpPanel
+}: {
+  dataMode: "DEMO" | "SUPABASE";
+  demoPreferenceOn: boolean;
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>;
+  userId?: string;
+  initialDashboardScope: "pro" | "personal" | null;
+  showLmnpPanel: boolean;
+}) {
+  const demoTransactions: DashboardTx[] = dataMode === "DEMO" ? getMonitoringDemoTransactions().map((t) => ({
     id: t.id,
     date: t.date,
     label: t.label,
@@ -142,7 +234,7 @@ export default async function DashboardPage({
     amount: t.amount,
     company: (t.company ?? "").trim(),
     scope: t.scope === "personal" ? "personal" : "pro"
-  }));
+  })) : [];
 
   let rawRowsMapped: DashboardTx[] = [];
   let transactionsLoadError: string | null = null;
@@ -163,7 +255,7 @@ export default async function DashboardPage({
   let syncFullHistoryOnMount = false;
   let initialHiwayInvoices: HiwayInvoice[] | undefined;
 
-  if (!personalEntry && envMode === "SUPABASE" && dataMode === "SUPABASE" && supabase) {
+  if (dataMode === "SUPABASE" && supabase) {
     const transactionsPromise = (async () => {
       console.time("dashboard:transactions");
       try {
@@ -175,8 +267,8 @@ export default async function DashboardPage({
 
     const [transactionsRes, billableRes, liveBalance, storedInvoices] = await Promise.all([
       transactionsPromise,
-      user
-        ? loadBillableActivitySettings(supabase, user.id)
+      userId
+        ? loadBillableActivitySettings(supabase, userId)
         : Promise.resolve({
             initialBillableWorkDays: [],
             initialBillableVacationDays: [],
@@ -186,9 +278,9 @@ export default async function DashboardPage({
             initialAnnualRevenueTargetHt: null,
             billableRatePeriods: []
           }),
-      loadQontoLiveBalanceEur(user?.id),
-      user
-        ? loadStoredHiwayInvoices(supabase, user.id).catch(() => undefined)
+      loadQontoLiveBalanceEur(userId),
+      userId
+        ? loadStoredHiwayInvoices(supabase, userId).catch(() => undefined)
         : Promise.resolve(undefined)
     ]);
     qontoLiveBalanceEur = liveBalance;
@@ -221,28 +313,20 @@ export default async function DashboardPage({
 
   const syncKey = dashboardTransactionsSyncKey(transactions);
   const demoMode = dataMode === "DEMO" || demoPreferenceOn;
-  const showDarkModeToggle = isDarkModeUiEnabled();
-  const powensCloudEnabled = isPowensCloudConfigured();
-  const powensPersonalSyncEnabled = powensCloudEnabled && powensPersonalSyncUiEnabled();
-  const powensPrimaryAxis = powensPrimaryImportAxis();
   const heroStats = computeDashboardHeroStats(transactions, new Date(), {
     qontoLiveBalanceEur: dataMode === "SUPABASE" ? qontoLiveBalanceEur : MONITORING_DEMO_CASH_EUR
   });
   const heroContextMessage =
-    envMode === "DEMO"
+    !supabase
       ? "Les montants et mouvements présentés sont fictifs."
       : demoPreferenceOn
         ? "Prévisualisation hors base. Utilisez le commutateur pour revenir aux données Supabase."
         : "";
-  const showContextBanner = envMode === "DEMO" || demoPreferenceOn;
-  const dummyDataActive = isDashboardDummyDataActive(cookieStore);
+  const showContextBanner = !supabase || demoPreferenceOn;
   const billableTjmHt = initialBillableTjmHt ?? BILLABLE_CLIENT_TJM_HT;
-  const persistBillableToSupabase = dataMode === "SUPABASE" && envMode === "SUPABASE";
-
+  const persistBillableToSupabase = dataMode === "SUPABASE";
   return (
-    <DashboardDummyDataProvider active={dummyDataActive}>
     <BillableActivityProvider
-      key={coursesOnly ? "courses" : investOnly ? "invest" : chatOnly ? "chat" : "dashboard"}
       tjmHt={billableTjmHt}
       billableRatePeriods={billableRatePeriods}
       persistToSupabase={persistBillableToSupabase}
@@ -252,41 +336,16 @@ export default async function DashboardPage({
       initialMileageExtraKmByMonth={initialMileageExtraKmByMonth}
       initialAnnualRevenueTargetHt={initialAnnualRevenueTargetHt}
     >
-    <Suspense fallback={null}>
-      <DashboardSectionProvider key={`${user?.id??"demo"}:${demoMode}`} demoMode={demoMode} entry={entry}>
-    <div data-page="dashboard" className="premium-dashboard-page dp-workspace">
-      <MonitoringPageHeader demoMode={demoMode} lmnp={showLmnpPanel} controls={<>
-        {user ? <DailyFinancialAssistant key={user.id} userId={user.id} demoMode={demoMode} /> : null}
-        <DashboardSettingsSheet
-          envMode={envMode}
-          dataMode={dataMode}
-          demoPreferenceOn={demoPreferenceOn}
-          showDummyDataToggle={envMode === "SUPABASE"}
-          showDarkModeToggle={showDarkModeToggle}
-          showLogout={envMode !== "DEMO"}
-          userEmail={user?.email}
-          canWrite={dataMode === "SUPABASE"}
-          powensCloudEnabled={powensCloudEnabled}
-          powensPersonalSyncEnabled={powensPersonalSyncEnabled}
-          powensPrimaryImportAxis={powensPrimaryAxis}
-        />
-      </>} />
       {showLmnpPanel ? (
         <LMNPClient
           analysis={analyzeLmnp(transactions)}
           demoMode={demoMode}
           loadError={transactionsLoadError}
         />
-      ) : chatOnly ? (
-        <ChatEntry demoMode={demoMode} />
-      ) : investOnly ? (
-        <InvestEntry demoMode={demoMode} />
-      ) : coursesOnly ? (
-        <CoursesEntry demoMode={demoMode} />
       ) : (
             <DashboardClient
               syncKey={syncKey}
-              ownerId={user?.id}
+              ownerId={userId}
               initialTransactions={transactions}
               initialHiwayInvoices={initialHiwayInvoices}
               transactionYearBounds={transactionYearBounds}
@@ -299,30 +358,6 @@ export default async function DashboardPage({
               syncFullHistoryOnMount={syncFullHistoryOnMount}
             />
       )}
-
-      <DashboardFloatingDock />
-
-      <footer className="mt-10 flex flex-col gap-2 border-t border-ink-200/80 pt-5 text-xs text-ink-500 dark:border-white/[0.08] dark:text-white/40 sm:flex-row sm:items-center sm:justify-between">
-        {(envMode === "DEMO" || demoPreferenceOn || dummyDataActive) ? (
-        <div className="flex items-center gap-2">
-          <Logo size={20} withWordmark={false} />
-          <span>
-            {envMode === "DEMO"
-              ? "Mode démo (mock) · ne remplace pas un conseil comptable."
-              : demoPreferenceOn
-                ? "Mode démo volontaire · données fictives."
-                : "Affichage masqué : montants fictifs."}
-          </span>
-        </div>
-        ) : <span aria-hidden />}
-        <span className="font-medium text-ink-500 dark:text-white/45">
-          © {new Date().getFullYear()} DigitPro. Conçu par Iliass KHOMSI.
-        </span>
-      </footer>
-    </div>
-      </DashboardSectionProvider>
-    </Suspense>
     </BillableActivityProvider>
-    </DashboardDummyDataProvider>
   );
 }

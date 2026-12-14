@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CalendarClock, ChevronRight, Settings, X } from "lucide-react";
 import { clsx } from "clsx";
-import { SettingsControls } from "@/components/dashboard/SettingsControls";
+import dynamic from "next/dynamic";
 import type { SupabaseRuntimeMode } from "@/lib/supabase/config";
 
 type Props = {
@@ -21,6 +21,10 @@ type Props = {
   powensPersonalSyncEnabled?: boolean;
   powensPrimaryImportAxis?: "pro" | "personal";
 };
+
+const SettingsControls = dynamic(() => import("./SettingsControls").then((mod) => mod.SettingsControls), {
+  loading: () => <p role="status" className="px-4 py-6 text-sm text-ink-500 dark:text-white/65">Chargement des paramètres…</p>
+});
 
 const DRAG_CLOSE_THRESHOLD_PX = 86;
 const DRAG_CLOSE_VELOCITY_PX_MS = 0.45;
