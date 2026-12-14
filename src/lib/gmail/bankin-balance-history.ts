@@ -4,11 +4,16 @@ export function bankinBalanceHistory(points:BankinBalancePoint[]){
  for(const point of daily){const bank=point.account.includes(' · ')?point.account.split(' · ')[0]:point.account;const rows=banks.get(bank)??[];rows.push(point);banks.set(bank,rows);}
  return [...banks].map(([bank,rows])=>{
   const accounts=[...new Set(rows.map(p=>p.account))];
-  const dates=[...new Set(rows.map(p=>p.date))].sort();
+  const rowsByDate=new Map<string,BankinBalancePoint[]>();
+  for(const row of rows){
+   const day=rowsByDate.get(row.date);
+   if(day)day.push(row);else rowsByDate.set(row.date,[row]);
+  }
+  const dates=[...rowsByDate.keys()].sort();
   // A full parsed email is a snapshot: accounts may legitimately open/close over time.
   // Never mix different emails from the same day. Legacy undated batches stay conservative.
   const history=dates.flatMap(date=>{
-   const day=rows.filter(p=>p.date===date),latest=Math.max(0,...day.map(p=>p.observedAt??0));
+   const day=rowsByDate.get(date)!,latest=Math.max(0,...day.map(p=>p.observedAt??0));
    const snapshot=latest?day.filter(p=>p.observedAt===latest):day;
    return latest||snapshot.length===accounts.length?[{account:bank,date,balance:Math.round(snapshot.reduce((sum,p)=>sum+p.balance,0)*100)/100}]:[];
   });

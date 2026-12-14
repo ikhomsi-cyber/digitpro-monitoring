@@ -23,3 +23,27 @@ it('allows a later tab request to retry a failed background prefetch, while neve
  await expect(load()).rejects.toThrow('indisponible');expect(await load()).toEqual(payload);
  expect(fetcher).toHaveBeenCalledTimes(2);
 });
+
+it('revalidates aged data at most once for simultaneous visibility and focus events',async()=>{
+ const clock=vi.spyOn(Date,'now').mockReturnValue(1000);
+ try {
+  const fetcher=vi.fn(async()=>Response.json(payload));const load=createPiloteLoader(fetcher);
+  const initial=load();await initial;
+  clock.mockReturnValue(60999);
+  expect(load('if-stale')).toBe(initial);
+  clock.mockReturnValue(61000);
+  const refreshed=load('if-stale');
+  expect(refreshed).not.toBe(initial);
+  expect(load('if-stale')).toBe(refreshed);
+  await refreshed;
+  expect(fetcher).toHaveBeenCalledTimes(2);
+ } finally {clock.mockRestore();}
+});
+
+it('does not retry a refused request even on revalidation or explicit refresh',async()=>{
+ const fetcher=vi.fn(async()=>new Response('',{status:401}));const load=createPiloteLoader(fetcher);
+ await expect(load()).rejects.toThrow('indisponible');
+ await expect(load('if-stale')).rejects.toThrow('indisponible');
+ await expect(load(true)).rejects.toThrow('indisponible');
+ expect(fetcher).toHaveBeenCalledTimes(1);
+});

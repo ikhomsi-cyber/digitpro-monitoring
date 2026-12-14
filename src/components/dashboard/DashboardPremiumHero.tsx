@@ -49,7 +49,7 @@ function DashboardIndicators({ stats, ready, formatEuro, invoicedRevenueHtEur }:
             <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${color}`}><Icon className="h-3.5 w-3.5" aria-hidden="true" /></span>
             <div className="min-w-0">
               <dt className="text-[10px] font-medium text-ink-500 dark:text-white/55">{label}</dt>
-              <dd className="mt-0.5 whitespace-nowrap font-display text-base font-medium tracking-tight tabular-nums text-ink-900 dark:text-white">{ready ? value : "—"}</dd>
+              <dd className="mt-0.5 break-words font-display text-base font-medium tracking-tight tabular-nums text-ink-900 dark:text-white">{ready ? value : "—"}</dd>
               <span className="sr-only">{detail}</span>
             </div>
           </div>

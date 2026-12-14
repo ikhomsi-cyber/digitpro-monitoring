@@ -50,8 +50,6 @@ import {
   RevolutInsightsSection
 } from "@/components/dashboard/RevolutInsightsSection";
 import { TaxLiabilityCard } from "@/components/dashboard/TaxLiabilityCard";
-import { RevenueAllocationChart } from "@/components/dashboard/RevenueAllocationChart";
-import { computeKpiTrend } from "@/lib/kpi-month-trend";
 import { CounterpartyLogo } from "@/components/dashboard/CounterpartyLogo";
 import { Card, CardBody, CardHeader, CardTitle, CardValue } from "@/components/ui/Card";
 import { bankinSubcategoryLabel } from "@/lib/bankin/categorize";
@@ -86,7 +84,6 @@ import {
   dashboardSectionStack
 } from "@/lib/dashboard-surfaces";
 import type { DashboardHeroStats } from "@/lib/dashboard-hero-stats";
-import { analyzeValeurReelle } from "@/lib/valeur-reelle-analyze";
 import {
   BILLABLE_CLIENT_TJM_HT,
   formatWorkedDaysFr,
@@ -146,6 +143,10 @@ function lazySectionMountKey(section: DashboardSection): LazyDashboardSectionKey
   if (section === "sasu" || section === "private") return "sasu-panel";
   return section;
 }
+
+const OverviewRevenueAllocation = dynamic(
+  () => import("@/components/dashboard/RevenueAllocationChart").then((m) => m.OverviewRevenueAllocation)
+);
 
 // The calendar and invoice charts are only needed after opening Activity.
 const BillableDaysCalendarBlock = dynamic(
@@ -572,34 +573,6 @@ export function DashboardClient({
 
   const sasuSingleMonth = sasuMonthsForYears.length === 1 ? sasuMonthsForYears[0]! : null;
   const effectiveMonth = dashboardSection === "sasu" ? sasuSingleMonth : selectedMonth;
-
-  const selectedMonthAllocation = useMemo(() => {
-    const now = new Date(`${overviewMonthKey}-01`);
-    const analysis = analyzeValeurReelle(transactions, { years: null, month: overviewMonthKey, now });
-    return {
-      caHtEur: Math.max(0, analysis.cashTree.caFactureEur),
-      bncEur: Math.max(0, analysis.cashTree.bncEur),
-      fraisPersoEur: Math.max(0, analysis.cashTree.personalChargesEur),
-      impotsEur: Math.max(0, analysis.cashTree.impotUtiliseEur),
-      csgEur: Math.max(0, analysis.cashTree.csgEur),
-      fraisDigitProEur: Math.max(0, analysis.cashTree.mandatoryFeesEur)
-    };
-  }, [overviewMonthKey, transactions]);
-
-  const selectedMonthRevenueAllocationTrend = useMemo(() => {
-    const [year, month] = overviewMonthKey.split("-");
-    const prev = new Date(Number(year), Number(month) - 2, 1);
-    const previousMonthKey = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`;
-    const previousAnalysis = analyzeValeurReelle(transactions, {
-      years: null,
-      month: previousMonthKey,
-      now: prev
-    });
-    return computeKpiTrend(
-      selectedMonthAllocation.caHtEur,
-      Math.max(0, previousAnalysis.cashTree.caFactureEur)
-    );
-  }, [overviewMonthKey, transactions, selectedMonthAllocation.caHtEur]);
 
   const scopedTx = useMemo(
     () => transactions.filter((t) => (t.scope ?? "pro") === scope),
@@ -1138,12 +1111,9 @@ export function DashboardClient({
           </section>
           <div className="dp-section-heading"><p>PILOTAGE</p><h2>Répartition et prévision</h2></div>
           <div className="dp-financial-grid dp-financial-grid-equal">
-            <RevenueAllocationChart
-              allocation={selectedMonthAllocation}
-              formatEuro={fmt.euro}
-              formatInt={fmt.int}
-              trend={selectedMonthRevenueAllocationTrend}
-            />
+            {dashboardSection === "full" ? (
+              <OverviewRevenueAllocation monthKey={overviewMonthKey} transactions={transactions} />
+            ) : null}
             <DashboardPremiumHero
               stats={displayHeroStats}
               transactions={transactions}

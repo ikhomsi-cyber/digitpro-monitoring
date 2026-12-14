@@ -453,3 +453,37 @@ body:has(.dp-workspace) .app-page-background {
   .dp-tax { gap: .65rem; }
   .dp-more-panel { left: 0; right: 0; width: auto; }
 }
+
+/* A clear active tab without placing a changing border into the layout. */
+.dp-floating-dock > .dp-nav-link, .dp-more > summary { position: relative; }
+.dp-floating-dock > .dp-nav-link[aria-current="page"]::after,
+.dp-more[data-active="true"] > summary::after {
+  content: "";
+  position: absolute;
+  bottom: .28rem;
+  inset-inline: calc(50% - .38rem);
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  pointer-events: none;
+}
+.dp-more-panel { scrollbar-gutter: stable; }
+.dp-section-heading { border-inline-start: 2px solid var(--dp-line); padding-inline-start: .7rem; }
+.dp-workspace { scroll-padding-bottom: 6rem; }
+
+@media (max-width: 599px) {
+  .dp-cash-body { align-items: flex-start; padding-inline: 1.05rem; }
+  .dp-cash-amount { max-width: 100%; text-align: start; font-size: clamp(1.7rem, 8.6vw, 3.2rem); }
+  .dp-cash-caption { flex-wrap: wrap; }
+  .dp-cash-breakdown dt { min-height: 0; line-height: 1.25; }
+  .dp-floating-dock {
+    width: min(calc(100% - 1rem), 35rem);
+    background: var(--dp-feature-end);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .dp-floating-dock > .dp-nav-link, .dp-more > summary {
+    gap: .22rem;
+    padding-bottom: .2rem;
+  }
+}

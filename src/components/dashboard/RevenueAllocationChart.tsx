@@ -3,7 +3,10 @@
 import { useMemo } from "react";
 import { ArrowRight } from "lucide-react";
 import { clsx } from "clsx";
-import type { KpiTrend } from "@/lib/kpi-month-trend";
+import { computeKpiTrend, type KpiTrend } from "@/lib/kpi-month-trend";
+import { analyzeValeurReelle } from "@/lib/valeur-reelle-analyze";
+import type { DashboardTx } from "@/lib/dashboard-metrics";
+import { useDashboardDisplayFormat } from "@/components/dashboard/DashboardDisplayFormatContext";
 import { KpiTrendBadge } from "@/components/dashboard/KpiTrendBadge";
 import { dashboardInsightCard } from "@/lib/dashboard-surfaces";
 
@@ -204,4 +207,42 @@ export function RevenueAllocationChart({ allocation, formatEuro, formatInt, tren
       ) : null}
     </div>
   );
+}
+
+
+// Keep the two transaction passes out of other dashboard sections.
+export function OverviewRevenueAllocation({ monthKey, transactions }: {
+  monthKey: string;
+  transactions: DashboardTx[];
+}) {
+  const fmt = useDashboardDisplayFormat();
+  const selectedMonthAllocation = useMemo(() => {
+    const now = new Date(`${monthKey}-01`);
+    const analysis = analyzeValeurReelle(transactions, { years: null, month: monthKey, now });
+    return {
+      caHtEur: Math.max(0, analysis.cashTree.caFactureEur),
+      bncEur: Math.max(0, analysis.cashTree.bncEur),
+      fraisPersoEur: Math.max(0, analysis.cashTree.personalChargesEur),
+      impotsEur: Math.max(0, analysis.cashTree.impotUtiliseEur),
+      csgEur: Math.max(0, analysis.cashTree.csgEur),
+      fraisDigitProEur: Math.max(0, analysis.cashTree.mandatoryFeesEur)
+    };
+  }, [monthKey, transactions]);
+
+  const selectedMonthRevenueAllocationTrend = useMemo(() => {
+    const [year, month] = monthKey.split("-");
+    const prev = new Date(Number(year), Number(month) - 2, 1);
+    const previousMonthKey = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`;
+    const previousAnalysis = analyzeValeurReelle(transactions, {
+      years: null,
+      month: previousMonthKey,
+      now: prev
+    });
+    return computeKpiTrend(
+      selectedMonthAllocation.caHtEur,
+      Math.max(0, previousAnalysis.cashTree.caFactureEur)
+    );
+  }, [monthKey, transactions, selectedMonthAllocation.caHtEur]);
+
+  return <RevenueAllocationChart allocation={selectedMonthAllocation} trend={selectedMonthRevenueAllocationTrend} formatEuro={fmt.euro} formatInt={fmt.int} />;
 }
