@@ -26,8 +26,6 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
-import { ExpenseTotalMiniChart } from "@/components/charts/ExpenseTotalMiniChart";
-import { RevenueMiniChart } from "@/components/charts/RevenueMiniChart";
 import { useBillableActivity } from "@/components/dashboard/BillableActivityContext";
 import { ActivityOverviewPremium } from "@/components/dashboard/ActivityOverviewPremium";
 import {
@@ -143,6 +141,9 @@ function lazySectionMountKey(section: DashboardSection): LazyDashboardSectionKey
   if (section === "sasu" || section === "private") return "sasu-panel";
   return section;
 }
+
+const RevenueMiniChart = dynamic(() => import("@/components/charts/RevenueMiniChart").then((mod) => mod.RevenueMiniChart));
+const ExpenseTotalMiniChart = dynamic(() => import("@/components/charts/ExpenseTotalMiniChart").then((mod) => mod.ExpenseTotalMiniChart));
 
 const OverviewRevenueAllocation = dynamic(
   () => import("@/components/dashboard/RevenueAllocationChart").then((m) => m.OverviewRevenueAllocation)
@@ -260,15 +261,6 @@ export function DashboardClient({
   const pathname = usePathname();
   const { section: dashboardSection, searchParams } = useDashboardSection();
   const [loadPiloteData] = useState(() => createPiloteLoader());
-  useEffect(() => {
-    if (demoMode || dashboardSection === "courses" || dashboardSection === "invest" || dashboardSection === "chat") return;
-    // Warm the private report after the first paint, before the first tab selection.
-    const timer = window.setTimeout(() => {
-      void loadPiloteData().catch(() => {});
-      void import("@/components/dashboard/PiloteSection").catch(() => {});
-    }, 800);
-    return () => window.clearTimeout(timer);
-  }, [demoMode, dashboardSection, loadPiloteData]);
   const [mountedSections, setMountedSections] = useState<Set<LazyDashboardSectionKey>>(() =>
     new Set([lazySectionMountKey(dashboardSection)])
   );
