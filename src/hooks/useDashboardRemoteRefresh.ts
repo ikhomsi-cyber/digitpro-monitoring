@@ -15,6 +15,7 @@ export function useDashboardRemoteRefresh({
   const refreshWithQontoSync = useCallback(
     async (source: "pull" | "manual" = "manual") => {
       let insertedFromSync = 0;
+      let syncError: string | null = null;
 
       if (!demoMode) {
         if (source === "pull") {
@@ -25,19 +26,20 @@ export function useDashboardRemoteRefresh({
               requestCategorisationRefresh({ source: "qonto", insertedCount: insertedFromSync });
             }
           } else {
-            toast.warning("Synchro Qonto impossible", {
-              description: result.error
-            });
+            syncError = result.error || "Qonto n’a pas confirmé la synchronisation.";
           }
         }
-      } else if (source === "pull") {
-        toast.message("Mode démo", { description: "Synchronisation Qonto désactivée." });
       }
 
       const refreshed = await refreshDashboardTransactions();
 
       if (source === "pull") {
-        if (insertedFromSync > 0) {
+        if (syncError !== null) {
+          toast.warning("Synchro Qonto impossible", { description: syncError });
+        } else if (demoMode) {
+          if (refreshed) toast.message("Mode démo", { description: "Synchronisation Qonto désactivée." });
+          else toast.error("Rafraîchissement impossible");
+        } else if (insertedFromSync > 0) {
           toast.success(
             `${insertedFromSync} transaction${insertedFromSync > 1 ? "s" : ""} importée${insertedFromSync > 1 ? "s" : ""} depuis Qonto`,
             {

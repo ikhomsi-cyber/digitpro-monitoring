@@ -14,7 +14,7 @@ import { PilotePocketSummary } from "./PilotePocketSummary";
 import { PiloteDailyChart } from "./PiloteDailyChart";
 import type { PiloteDaily } from "@/lib/bankin/pilote-daily";
 import dynamic from "next/dynamic";
-import type { PiloteDashboardData } from "@/lib/bankin/pilote-loader";
+import { PiloteAccessError, type PiloteDashboardData, type PiloteLoadMode } from "@/lib/bankin/pilote-loader";
 const PiloteTravelMap = dynamic(() => import("./PiloteTravelMap").then(module => module.PiloteTravelMap), { ssr: false });
 function DeferredPiloteTravel({months,period}:{months:PiloteMonth[];period:string}) {
   const target=useRef<HTMLDivElement>(null);
@@ -111,28 +111,36 @@ function PiloteCompensationRows({ families, month, sourceMonths }: { families: P
   </details>;
 }
 
-export function PiloteSection({ demoMode, onImported, loadData }: { demoMode: boolean; onImported: () => Promise<boolean>; loadData: (refresh?:boolean) => Promise<PiloteDashboardData> }) {
+export function PiloteSection({ demoMode, onImported, loadData }: { demoMode: boolean; onImported: () => Promise<boolean>; loadData: (refresh?:PiloteLoadMode) => Promise<PiloteDashboardData> }) {
   const fmt = useDashboardDisplayFormat();
   const money = fmt.euroExact;
-  const { searchParams, piloteExpenseViews:expenseViews, setPiloteExpenseViews:setExpenseViews } = useDashboardSection();
+  const { section, searchParams, piloteExpenseViews:expenseViews, setPiloteExpenseViews:setExpenseViews } = useDashboardSection();
   const [snapshot, setSnapshot] = useState<BankinPiloteSnapshot | null>(null);
   const [daily, setDaily] = useState<PiloteDaily | null>(null);
   const [comparisonAtDate, setComparisonAtDate] = useState<PiloteComparisonAtDate | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(!demoMode);
   const [loadError, setLoadError] = useState("");
+  const [accessDenied, setAccessDenied] = useState(false);
   const loadVersion = useRef(0);
-  const loadSnapshot = useCallback(async (refresh=false) => {
+  const loadSnapshot = useCallback(async (refresh: PiloteLoadMode=false) => {
     const version=++loadVersion.current;
-    const body=await loadData(refresh);
-    if(version!==loadVersion.current)return;
-    setSnapshot(body.snapshot ?? null); setDaily(body.daily ?? null); setComparisonAtDate(body.comparisonAtDate ?? null); setLoadError("");
+    try {
+      const body=await loadData(refresh);
+      if(version!==loadVersion.current)return;
+      setSnapshot(body.snapshot ?? null); setDaily(body.daily ?? null); setComparisonAtDate(body.comparisonAtDate ?? null); setLoadError("");
+    } catch (error) {
+      if(version!==loadVersion.current)return;
+      setAccessDenied(error instanceof PiloteAccessError);
+      setLoadError(error instanceof Error ? error.message : "Actualisation indisponible.");
+      throw error;
+    }
   }, [loadData]);
   useEffect(() => {
     let alive = true;
     if (!demoMode) {
       setLoading(true);
-      void loadSnapshot().catch(error => { if (alive) setLoadError(error.message); }).finally(() => { if (alive) setLoading(false); });
+      void loadSnapshot().catch(() => {}).finally(() => { if (alive) setLoading(false); });
     }
     return () => { alive = false; };
   }, [demoMode, loadSnapshot]);
@@ -151,7 +159,7 @@ export function PiloteSection({ demoMode, onImported, loadData }: { demoMode: bo
     if (refreshing || busy || demoMode) return;
     setRefreshing(true);
     try { await loadSnapshot(true); }
-    catch (error) { setLoadError(error instanceof Error ? error.message : "Actualisation indisponible."); }
+    catch { /* The loader keeps existing figures and reports the error. */ }
     finally { setRefreshing(false); }
   };
   const [connection, setConnection] = useState<GmailConnectionStatus | null>(null);
@@ -164,6 +172,19 @@ export function PiloteSection({ demoMode, onImported, loadData }: { demoMode: bo
     catch (error) { toast.error(error instanceof Error ? error.message : "Connexion Gmail impossible."); setBusy(false); }
   };
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (section !== "pilote" || demoMode || busy || refreshing || loading || loadError) return;
+    const revalidate = () => {
+      if (document.visibilityState === "visible") void loadSnapshot("if-stale").catch(() => {});
+    };
+    revalidate();
+    window.addEventListener("focus", revalidate);
+    document.addEventListener("visibilitychange", revalidate);
+    return () => {
+      window.removeEventListener("focus", revalidate);
+      document.removeEventListener("visibilitychange", revalidate);
+    };
+  }, [section, demoMode, busy, refreshing, loading, loadError, loadSnapshot]);
   const [status, setStatus] = useState("");
   const [historyOnly,setHistoryOnly]=useState(true);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -225,7 +246,7 @@ export function PiloteSection({ demoMode, onImported, loadData }: { demoMode: bo
         {isAnnual ? <p className="text-[10px] text-ink-500 dark:text-white/45">Totaux {selectedYear} · mois présents dans l’export Bankin</p> : null}
       </div>
     <div className="space-y-2"><div role="group" aria-label="Vue des dépenses" className="mx-auto flex w-full max-w-md overflow-x-auto rounded-full bg-ink-100/70 p-0.5 dark:bg-white/[0.06]">{([{value: "essential", label: "Essentiel"}, {value: "secondary", label: "Imprévu"}, {value: "taxes", label: "Impôts"}, {value: "savings", label: "Épargne"}, {value: "travel", label: "Voyages"}] as const).map(view => <button key={view.value} type="button" aria-pressed={expenseViews.includes(view.value)} onClick={() => setExpenseViews(selected => selected.includes(view.value) ? selected.filter(value => value !== view.value) : [...selected, view.value])} className={`min-h-8 min-w-fit flex-1 whitespace-nowrap rounded-full px-1.5 text-[11px] font-medium transition ${expenseViews.includes(view.value) ? "bg-white text-ink-900 shadow-sm dark:bg-white/15 dark:text-white" : "text-ink-500 dark:text-white/60"}`}>{view.label}</button>)}</div></div>
-    {current&&!loading?<div className="flex justify-end"><button type="button" onClick={()=>void refreshReport()} disabled={refreshing||busy||demoMode} className="inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] text-ink-500 transition hover:bg-ink-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 disabled:opacity-50 dark:text-white/50 dark:hover:bg-white/5">{refreshing?<Loader2 size={12} className="animate-spin" aria-hidden="true"/>:null}{refreshing?"Actualisation…":"Actualiser le bilan"}</button></div>:null}
+    {(current||loadError)&&!accessDenied&&!demoMode?<div className="flex justify-end"><button type="button" onClick={()=>void refreshReport()} disabled={refreshing||busy||demoMode} className="inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] text-ink-500 transition hover:bg-ink-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 disabled:opacity-50 dark:text-white/50 dark:hover:bg-white/5">{refreshing?<Loader2 size={12} className="animate-spin" aria-hidden="true"/>:null}{refreshing?"Actualisation…":"Actualiser le bilan"}</button></div>:null}
     {comparison&&!isAnnual&&!loading?<PiloteMonthlyComparison comparison={comparison} views={expenseViews} months={months}/>:null}
     {!demoMode?<PiloteBankinBalances/>:null}
     {current&&!isAnnual&&selectedMonth?<PiloteDailyChart key={selectedMonth.month} days={daily?.[selectedMonth.month]} month={selectedMonth.month} views={expenseViews}/>:null}
@@ -233,7 +254,7 @@ export function PiloteSection({ demoMode, onImported, loadData }: { demoMode: bo
 
     {loadError ? <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Les données peuvent être incomplètes : {loadError}</p> : null}
     {loading ? <p role="status" className="text-sm text-ink-500 dark:text-white/60">Chargement du bilan Bankin…</p> : null}
-    {!current && !loading ? <div className="rounded-3xl border border-dashed border-emerald-400/40 p-12 text-center"><Navigation className="mx-auto mb-4 text-emerald-500" size={36} /><h3 className="font-semibold text-ink-900 dark:text-white">Votre premier bilan commence ici</h3><p className="mx-auto mt-2 max-w-md text-sm text-ink-500 dark:text-white/60">Importez un export Bankin pour afficher son bilan exact. Les transactions générales de l’application ne sont pas utilisées.</p><a className="mt-4 inline-block text-sm text-emerald-600 underline dark:text-emerald-300" href="https://support.bankin.com/hc/fr/articles/360007523551-Exporter-votre-historique-bancaire" target="_blank" rel="noopener noreferrer">Comment demander un export Bankin</a></div> : current ? <>
+    {!current && !loading && !loadError ? <div className="rounded-3xl border border-dashed border-emerald-400/40 p-12 text-center"><Navigation className="mx-auto mb-4 text-emerald-500" size={36} /><h3 className="font-semibold text-ink-900 dark:text-white">Votre premier bilan commence ici</h3><p className="mx-auto mt-2 max-w-md text-sm text-ink-500 dark:text-white/60">Importez un export Bankin pour afficher son bilan exact. Les transactions générales de l’application ne sont pas utilisées.</p><a className="mt-4 inline-block text-sm text-emerald-600 underline dark:text-emerald-300" href="https://support.bankin.com/hc/fr/articles/360007523551-Exporter-votre-historique-bancaire" target="_blank" rel="noopener noreferrer">Comment demander un export Bankin</a></div> : current ? <>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{[{ label: "Rentrées · toutes vues", value: current.income, color: "text-emerald-500", tint: "bg-emerald-500/10 ring-emerald-400/20", note: isAnnual ? "Revenus Bankin de l’année" : "Revenus Bankin du mois" }, { label: "Sorties", value: current.expenses, color: "text-amber-500", tint: "bg-amber-500/10 ring-amber-400/20", note: `${fmt.int(current.categories.reduce((sum, c) => sum + c.count, 0))} dépenses ${isAnnual ? "de l’année" : "du mois"}` }, { label: "Rentrées − dépenses de cette vue", value: current.balance, color: current.balance >= 0 ? "text-emerald-500" : "text-rose-400", tint: "bg-cyan-500/10 ring-cyan-400/20", note: "Les rentrées restent communes : ne pas additionner les soldes des vues." }].map((kpi, index) => <div key={kpi.label} className={`${dashboardInsightCard} relative overflow-hidden ${index === 2 ? "md:col-span-2" : ""}`}><div className="flex items-center gap-2.5"><span className="text-xs font-medium text-ink-500 dark:text-white/60">{kpi.label}</span></div><p className={`mt-3 text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl ${kpi.color}`}>{money(kpi.value)}</p>{index === 2 ? <p className="mt-1 text-[11px] text-ink-400 dark:text-white/40">{kpi.note}</p> : null}{index < 2 ? <PiloteFamilyBars families={compensations} direction={index === 0 ? "income" : "expenses"} /> : null}</div>)}</div>
       <PiloteCompensationRows families={compensations} month={current} sourceMonths={months} />
       <div id="pilote-categories" className="grid scroll-mt-6 gap-5 lg:grid-cols-[1.5fr_1fr]"><details className="group/category rounded-3xl border border-ink-200/70 bg-white p-6 dark:border-white/10 dark:bg-white/[.035]"><summary className="flex cursor-pointer list-none items-center justify-between gap-3"><h3 className="font-semibold text-ink-900 dark:text-white">Où part votre argent ?</h3><ChevronRight size={16} className="text-ink-400 transition group-open/category:rotate-90" /></summary><p className="mt-1 text-xs text-ink-500 dark:text-white/50">Ouvrez une catégorie pour voir ses sous-catégories.</p><div className="mt-5 space-y-2">{current.categories.map((category, index) => <details key={category.name} className="group rounded-2xl border border-ink-100 dark:border-white/[.07]"><summary className="flex cursor-pointer list-none items-center gap-3 p-4"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: COLORS[index % COLORS.length] }} /><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-ink-900 dark:text-white">{category.name}</p><p className="mt-1 text-[10px] text-ink-400 dark:text-white/45">{[...new Set(category.children.map(sub => compensations.find(f => f.id === piloteCompensationFamily(category.name, sub.name, false))!.source))].join(" · ")}</p><div className="mt-2 h-1 rounded-full bg-ink-100 dark:bg-white/5"><div className="h-1 rounded-full" style={{ width: `${category.expenses / current.expenses * 100}%`, backgroundColor: COLORS[index % COLORS.length] }} /></div></div><div className="text-right"><p className="text-sm font-semibold tabular-nums text-ink-900 dark:text-white">{money(category.expenses)}</p><p className="text-[10px] text-ink-400 dark:text-white/40">{fmt.percent0to100(category.expenses / current.expenses * 100)} %</p></div><ChevronRight size={14} className="text-ink-400 transition group-open:rotate-90" /></summary><div className="space-y-3 border-t border-ink-100 px-5 py-4 dark:border-white/5">{category.children.map(sub => <div key={sub.name} className="flex justify-between gap-3 text-xs text-ink-500 dark:text-white/60"><span>{sub.name}<span className="ml-2 text-ink-400 dark:text-white/35">· {fmt.int(sub.count)} op.</span></span><span className="shrink-0 font-medium tabular-nums">{money(sub.expenses)}</span></div>)}</div></details>)}{!current.categories.length ? <p className="text-sm text-ink-500 dark:text-white/60">Aucune sortie ce mois.</p> : null}</div></details>

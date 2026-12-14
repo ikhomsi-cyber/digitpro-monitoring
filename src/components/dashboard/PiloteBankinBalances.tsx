@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import Image from 'next/image';
 import {YearRangeFilter} from './YearRangeFilter';
 import {type BankinBalancePoint} from '@/lib/gmail/bankin-balance-parser';
@@ -19,7 +19,7 @@ export function PiloteBankinBalances(){
   void fetch(`/api/gmail/bankin/balances?account=${account}`,{signal:controller.signal,cache:'no-store'}).then(async response=>{const body=await response.json();if(!response.ok)throw new Error(body.error??'Historique indisponible.');apply(body);}).catch(error=>{if(!controller.signal.aborted)setError(error instanceof Error?error.message:'Historique indisponible.');}).finally(()=>{if(!controller.signal.aborted)setHydrating(false);});
   return ()=>{controller.abort();request.current?.abort();};
  },[account,refreshVersion]);
- useEffect(()=>{if(pauseUntil<=Date.now())return;const timer=setInterval(()=>setNow(Date.now()),1000);return ()=>clearInterval(timer);},[pauseUntil]);
+ useEffect(()=>{const remaining=pauseUntil-Date.now();if(remaining<=0){setNow(Date.now());return;}const timer=setTimeout(()=>setNow(Date.now()),remaining);return ()=>clearTimeout(timer);},[pauseUntil]);
  const cooldown=pauseUntil>now;
  const load=async()=>{
   if(loading||hydrating||cooldown||request.current)return;
@@ -35,9 +35,9 @@ export function PiloteBankinBalances(){
   finally{if(request.current===controller){request.current=null;setLoading(false);}}
  };
  const years=[...new Set(points.map(p=>p.date.slice(0,4)))].sort(),from=range.from||years[0]||'',to=range.to||years.at(-1)||'';
- const visible=points.filter(p=>p.date.slice(0,4)>=from&&p.date.slice(0,4)<=to),banks=bankinBalanceHistory(visible.filter(p=>selectedBalanceAccount==='all'||p.account===selectedBalanceAccount));
+ const banks=useMemo(()=>bankinBalanceHistory(points.filter(p=>p.date.slice(0,4)>=from&&p.date.slice(0,4)<=to&&(selectedBalanceAccount==='all'||p.account===selectedBalanceAccount))),[points,from,to,selectedBalanceAccount]);
  const balanceAccounts=[...new Set(points.filter(p=>/\bfortuneo\b/i.test(p.account)).map(p=>p.account))].sort();
- const zakatBanks=bankinBalanceHistory(historicalFortuneoPoints(points).filter(p=>p.date.slice(0,4)>=from&&p.date.slice(0,4)<=to));
+ const zakatBanks=useMemo(()=>bankinBalanceHistory(historicalFortuneoPoints(points).filter(p=>p.date.slice(0,4)>=from&&p.date.slice(0,4)<=to)),[points,from,to]);
  return <section aria-label="Historique des soldes Fortuneo" className="min-w-0 rounded-2xl border border-ink-200/50 bg-white/40 p-4 sm:p-5 dark:border-white/10 dark:bg-white/[.025]">
   <h3 className="text-sm font-semibold">Soldes · Fortuneo</h3>
   {scanned>0?<p className="mt-2 text-[10px] text-ink-400">{scanned} relevé(s) enregistré(s){pending?" · collecte partielle":""}</p>:null}
