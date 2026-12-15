@@ -8,7 +8,7 @@ import { MonitoringNavLink } from "./DashboardFloatingDock";
 import type { DashboardTx } from "@/lib/dashboard-metrics";
 import { COMPTA_ADMIN_BUCKET_LABEL } from "@/lib/expense-category-map";
 import { DashboardExpensePicto } from "./DashboardExpensePicto";
-import { estimateSasuIsHistory, type HistoricalKey } from "@/lib/sasu-is-history";
+import { estimateSasuIsHistory, type HistoricalAmount, type HistoricalKey } from "@/lib/sasu-is-history";
 import { isPowensComingStoredLabel, summarizeNdfDigitProForMonth } from "@/lib/ndf-digitpro";
 import { computeIsPlan, defaultIsSettings, isoDateParis, parseIsSettings, type IsSettings, type MoneyKey } from "@/lib/sasu-is-plan";
 
@@ -61,8 +61,8 @@ function Lines({ rows }: { rows: Array<[string, string, string?]> }) {
   </dl>;
 }
 
-export function SasuIsSection({ transactions, ownerId, demoMode, loadError }: {
-  transactions: DashboardTx[]; ownerId?: string; demoMode: boolean; loadError?: string | null;
+export function SasuIsSection({ transactions, ownerId, demoMode, loadError, hiwayIk }: {
+  transactions: DashboardTx[]; ownerId?: string; demoMode: boolean; loadError?: string | null; hiwayIk?: HistoricalAmount;
 }) {
   const activity = useBillableActivity();
   const masked = useDashboardDummyData();
@@ -101,8 +101,10 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError }: {
     return [...new Set(rows.map(tx => tx.date.slice(0, 7)))].reduce((sum, month) =>
       sum + summarizeNdfDigitProForMonth(rows, month).totalEur, 0);
   }, [transactions, today]);
-  const history = useMemo(() => demoMode || loadError ? {} : estimateSasuIsHistory(transactions, today),
-    [demoMode, loadError, transactions, today]);
+  const history = useMemo(() => {
+    if (demoMode || masked) return {};
+    return { ...(loadError ? {} : estimateSasuIsHistory(transactions, today)), ...(hiwayIk ? { ik: hiwayIk } : {}) };
+  }, [demoMode, masked, loadError, transactions, today, hiwayIk]);
   const effective = useMemo(() => {
     const values = { ...settings };
     for (const field of historicalKeys) {
@@ -155,7 +157,7 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError }: {
           const key = fixedKeys[index]!;
           return [item.label, effective[key] === null ? "À renseigner" : euro(item.amount), fixedGlyphs[key]];
         })} />
-        {payrollPending && <p className="text-xs text-[var(--dp-muted)]">Objectif 4 trimestres : coût de paie à faire confirmer, pas encore sécurisé.</p>}
+        {payrollPending && <p className="text-xs text-[var(--dp-muted)]">Objectif 4 trimestres : Hiway indique un ordre de grandeur, mais le brut et les cotisations patronales 2027 restent à confirmer.</p>}
         {plan.fixedCoverageDate && !masked && <p className="text-xs">Seuil des charges fixes saisies : {labelDate(plan.fixedCoverageDate)}.</p>}
       </Step>
       <Step index="02" title="Notes de frais et IK" icon={<ReceiptText size={20} />}>
@@ -163,13 +165,13 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError }: {
         <div role="progressbar" aria-label="Couverture des frais" aria-valuenow={fmt.percent0to100(pct(plan.expenseCovered, plan.expenses))} className="h-2 overflow-hidden rounded-full bg-[var(--dp-accent-soft)]"><div className="h-full rounded-full bg-[var(--dp-accent)]" style={{ width: `${fmt.percent0to100(pct(plan.expenseCovered, plan.expenses))}%` }} /></div>
         <Lines rows={[["Provision NDF", euro(plan.ndf), "NDF"], ["Dont NDF perso taguées (TTC)", euro(plan.observedNdf)], ["Provision IK", euro(plan.ik), "IK"], ["Dont trajets Activité estimés", euro(plan.observedIk)]]} />
         {(["ndf", "ik"] as const).some(k => history[k]) ? (
-          <div className="space-y-1 rounded-xl bg-[var(--dp-accent-soft)] p-3 text-xs leading-relaxed" aria-label="Moyennes historiques Qonto">
-            <p className="font-semibold">Moyennes des remboursements Qonto pro</p>
+          <div className="space-y-1 rounded-xl bg-[var(--dp-accent-soft)] p-3 text-xs leading-relaxed" aria-label="Sources du préremplissage">
+            <p className="font-semibold">Historique du préremplissage</p>
             {(["ndf", "ik"] as const).map(k => {
               const estimate = history[k];
-              return estimate ? <p key={k}>{k.toUpperCase()} : {euro(estimate.monthly)}/mois · {fmt.int(estimate.months)} mois observés ({estimate.years.join(" et ")})</p> : null;
+              return estimate ? <p key={k}>{k.toUpperCase()} · {estimate.source ?? "Qonto pro"} : {euro(estimate.monthly)}/mois · {fmt.int(estimate.months)} mois observés ({estimate.years.join(" et ")})</p> : null;
             })}
-            <p className="text-[var(--dp-muted)]">Les mois ouverts et les mois sans historique suffisant sont exclus.</p>
+            <p className="text-[var(--dp-muted)]">Les mois ouverts ou sans historique suffisant sont exclus. Les IK Hiway retiennent uniquement les récapitulatifs marqués remboursés, sans ajouter les virements Qonto.</p>
           </div>
         ) : !demoMode && !loadError ? (
           <p className="text-xs text-[var(--dp-muted)]">Pas assez de remboursements Qonto identifiables pour proposer une moyenne fiable.</p>
@@ -203,7 +205,7 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError }: {
               } }} />
             <span className="text-xs font-normal text-[var(--dp-muted)]">{help}</span>
             {suggested && <span className="text-xs font-normal text-[var(--dp-accent)]">
-              {settings[k] === null ? "Prérempli d’après Qonto" : "Suggestion Qonto"} : {euro(suggested.annual)}/an · {fmt.int(suggested.months)} mois observés ({suggested.years.join(" et ")})
+              {settings[k] === null ? "Prérempli d’après" : "Suggestion"} {suggested.source ?? "Qonto pro"} : {euro(suggested.annual)}/an · {fmt.int(suggested.months)} mois observés ({suggested.years.join(" et ")})
             </span>}
           </label>;
         })}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateSasuIsHistory } from "../src/lib/sasu-is-history";
+import { estimateSasuIsHistory, readHiwayIkForecast } from "../src/lib/sasu-is-history";
 import type { DashboardTx } from "../src/lib/dashboard-metrics";
 
 let next = 0;
@@ -49,5 +49,26 @@ describe("historique SASU IS", () => {
     const rows = period(2026, 6);
     rows[1] = tx("2026-01-10", "Abonnement", -125);
     expect(estimateSasuIsHistory(rows, "2026-12-15").ndf).toMatchObject({ annual: 4000, months: 6 });
+  });
+});
+
+describe("instantané IK Hiway", () => {
+  const snapshot = JSON.stringify({ owner: "owner@example.test", periods: [
+    { year: 2025, months: 12, cents: 360000 },
+    { year: 2026, months: 10, cents: 520000 }
+  ] });
+  it("annualise les seuls mois renseignés, en centimes", () => {
+    expect(readHiwayIkForecast(snapshot, "Owner@example.test", true)).toEqual({
+      source: "Hiway", annual: 4800, monthly: 400, months: 22, years: [2025, 2026]
+    });
+  });
+  it("masque les données sans compte propriétaire et en démo", () => {
+    expect(readHiwayIkForecast(snapshot, "other@example.test", true)).toBeUndefined();
+    expect(readHiwayIkForecast(snapshot, "owner@example.test", false)).toBeUndefined();
+    expect(readHiwayIkForecast(snapshot, undefined, true)).toBeUndefined();
+  });
+  it("ignore une configuration invalide", () => {
+    expect(readHiwayIkForecast("{}", "owner@example.test", true)).toBeUndefined();
+    expect(readHiwayIkForecast(snapshot.replace("360000", "-1"), "owner@example.test", true)).toBeUndefined();
   });
 });

@@ -231,11 +231,13 @@ function DashboardBlockTitle({
   );
 }
 
+import type { HistoricalAmount } from "@/lib/sasu-is-history";
 import type { HiwayInvoice } from "@/lib/gmail/hiway-invoice-parser";
 
 export function DashboardClient({
   syncKey,
   ownerId,
+  hiwayIk,
   initialTransactions,
   initialHiwayInvoices,
   transactionYearBounds,
@@ -249,6 +251,7 @@ export function DashboardClient({
 }: {
   syncKey: string;
   ownerId?: string;
+  hiwayIk?: HistoricalAmount;
   initialTransactions: DashboardTx[];
   initialHiwayInvoices?: HiwayInvoice[];
   /** Années min/max sur toute la table (Supabase) ; évite de n’afficher que les années du lot chargé (ex. 5000 dernières lignes). */
@@ -1145,7 +1148,7 @@ export function DashboardClient({
       </div>
       ) : null}
       {dashboardSection === "sasu-is" ? (
-        <SasuIsSection transactions={transactions} ownerId={ownerId} demoMode={demoMode} loadError={loadError} />
+        <SasuIsSection hiwayIk={hiwayIk} transactions={transactions} ownerId={ownerId} demoMode={demoMode} loadError={loadError} />
       ) : null}
       {mountedSections.has("valeur") ? (
       <div className={clsx(dashboardSection !== "valeur" && "hidden")} aria-hidden={dashboardSection !== "valeur"}>

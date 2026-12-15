@@ -4,6 +4,7 @@ import { IK_CATEGORY_LABEL } from "./expense-category-map";
 
 export type HistoricalKey = "ndf" | "ik" | "ancv" | "cesu";
 export type HistoricalAmount = {
+  source?: "Hiway" | "Qonto";
   annual: number;
   monthly: number;
   months: number;
@@ -84,4 +85,29 @@ export function estimateSasuIsHistory(transactions: readonly DashboardTx[], toda
     };
   }
   return result;
+}
+
+
+/** Branch-private snapshot: only the verified account can receive the historical aggregate. */
+export function readHiwayIkForecast(raw: string | undefined, authenticatedEmail: string | undefined, privateMode: boolean): HistoricalAmount | undefined {
+  if (!raw || !authenticatedEmail || !privateMode) return;
+  try {
+    const { owner, periods } = JSON.parse(raw);
+    if (typeof owner !== "string" || owner.trim().toLowerCase() !== authenticatedEmail.trim().toLowerCase()
+      || !Array.isArray(periods) || !periods.length || periods.length > 2) return;
+    const years: number[] = [];
+    let cents = 0;
+    let months = 0;
+    for (const period of periods) {
+      if (!period || ![2025, 2026].includes(period.year) || years.includes(period.year)
+        || !Number.isInteger(period.months) || period.months < 6 || period.months > 12
+        || !Number.isSafeInteger(period.cents) || period.cents <= 0 || period.cents > 100_000_000) return;
+      years.push(period.year);
+      months += period.months;
+      cents += period.cents;
+    }
+    return { source: "Hiway", annual: Math.round(cents * 12 / months) / 100, monthly: Math.round(cents / months) / 100, months, years: years.sort() };
+  } catch {
+    return;
+  }
 }
