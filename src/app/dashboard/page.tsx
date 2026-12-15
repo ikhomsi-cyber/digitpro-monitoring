@@ -20,6 +20,7 @@ import type { DashboardTx } from "@/lib/dashboard-metrics";
 import { mapExpenseCategoryLabel } from "@/lib/expense-category-map";
 import nextDynamic from "next/dynamic";
 import { analyzeLmnp } from "@/lib/lmnp-analyze";
+import { readHiwayIkForecast, type HistoricalAmount } from "@/lib/sasu-is-history";
 import { DashboardClient } from "./DashboardClient";
 import { DashboardSectionProvider } from "@/components/dashboard/DashboardSectionContext";
 import {ChatEntry} from "@/components/dashboard/ChatEntry";
@@ -169,7 +170,7 @@ export default async function DashboardPage({
           <Suspense fallback={<DashboardOpeningPlaceholder />}>
             <DashboardFinancialContent
               dataMode={dataMode} demoPreferenceOn={demoPreferenceOn} supabase={supabase}
-              userId={user?.id} initialDashboardScope={initialDashboardScope} showLmnpPanel={showLmnpPanel}
+              userId={user?.id} hiwayIk={readHiwayIkForecast(process.env.DIGITPRO_IS_HIWAY_IK_HISTORY, user?.email, !demoMode && !dummyDataActive)} initialDashboardScope={initialDashboardScope} showLmnpPanel={showLmnpPanel}
             />
           </Suspense>
         )}
@@ -217,12 +218,13 @@ function DashboardOpeningPlaceholder() {
 }
 
 async function DashboardFinancialContent({
-  dataMode, demoPreferenceOn, supabase, userId, initialDashboardScope, showLmnpPanel
+  dataMode, demoPreferenceOn, supabase, userId, hiwayIk, initialDashboardScope, showLmnpPanel
 }: {
   dataMode: "DEMO" | "SUPABASE";
   demoPreferenceOn: boolean;
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>;
   userId?: string;
+  hiwayIk?: HistoricalAmount;
   initialDashboardScope: "pro" | "personal" | null;
   showLmnpPanel: boolean;
 }) {
@@ -346,6 +348,7 @@ async function DashboardFinancialContent({
             <DashboardClient
               syncKey={syncKey}
               ownerId={userId}
+              hiwayIk={hiwayIk}
               initialTransactions={transactions}
               initialHiwayInvoices={initialHiwayInvoices}
               transactionYearBounds={transactionYearBounds}

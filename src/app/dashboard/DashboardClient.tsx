@@ -130,6 +130,7 @@ type LazyDashboardSectionKey =
   | "full"
   | "activite"
   | "valeur"
+  | "sasu-is"
   | "impots"
   | "pilote"
   | "courses"
@@ -166,6 +167,11 @@ const ValeurReelleClient = dynamic(
       default: mod.ValeurReelleClient
     })),
   { loading: () => null }
+);
+
+const SasuIsSection = dynamic(
+  () => import("@/components/dashboard/SasuIsSection").then(mod => mod.SasuIsSection),
+  { loading: () => <p role="status">Chargement du suivi SASU IS…</p> }
 );
 
 const ImpotsSection = dynamic(
@@ -225,11 +231,13 @@ function DashboardBlockTitle({
   );
 }
 
+import type { HistoricalAmount } from "@/lib/sasu-is-history";
 import type { HiwayInvoice } from "@/lib/gmail/hiway-invoice-parser";
 
 export function DashboardClient({
   syncKey,
   ownerId,
+  hiwayIk,
   initialTransactions,
   initialHiwayInvoices,
   transactionYearBounds,
@@ -243,6 +251,7 @@ export function DashboardClient({
 }: {
   syncKey: string;
   ownerId?: string;
+  hiwayIk?: HistoricalAmount;
   initialTransactions: DashboardTx[];
   initialHiwayInvoices?: HiwayInvoice[];
   /** Années min/max sur toute la table (Supabase) ; évite de n’afficher que les années du lot chargé (ex. 5000 dernières lignes). */
@@ -1137,6 +1146,9 @@ export function DashboardClient({
           onNdfArbitration={onNdfArbitration}
         />
       </div>
+      ) : null}
+      {dashboardSection === "sasu-is" ? (
+        <SasuIsSection hiwayIk={hiwayIk} transactions={transactions} ownerId={ownerId} demoMode={demoMode} loadError={loadError} />
       ) : null}
       {mountedSections.has("valeur") ? (
       <div className={clsx(dashboardSection !== "valeur" && "hidden")} aria-hidden={dashboardSection !== "valeur"}>

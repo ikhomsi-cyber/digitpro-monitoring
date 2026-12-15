@@ -14,6 +14,7 @@ const professional: Destination[] = [
   { key: "full", href: "/dashboard", label: "Vue d’ensemble", short: "Accueil", icon: House },
   { key: "activite", href: "/dashboard?section=activite", label: "Activité", icon: Activity },
   { key: "valeur", href: "/dashboard?panel=valeur-reelle", label: "Valeur réelle", short: "Analyse", icon: Wallet },
+  { key: "sasu-is", href: "/dashboard?section=sasu-is", label: "SASU IS 2027", icon: Landmark },
   { key: "sasu", href: "/dashboard?section=sasu", label: "Flux de la SASU", icon: CreditCard },
   { key: "impots", href: "/dashboard?section=impots", label: "Fiscalité", icon: Landmark }
 ];

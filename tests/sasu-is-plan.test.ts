@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { computeIsPlan, defaultIsSettings, estimateCorporateTaxCents, isoDateParis, parseIsSettings } from "../src/lib/sasu-is-plan";
+
+const input = {
+  dates: ["2026-12-30", "2027-01-04", "2027-01-05", "2027-02-01", "2027-02-02", "2028-01-10"],
+  commuteDates: new Set(["2027-01-04", "2027-02-02", "2026-01-03"]),
+  extraKmByMonth: { "2027-01": 100, "2027-02": 200 },
+  ndfRecorded: 80, fallbackTjm: 1000, ratePeriods: [], includePlanned: false,
+  today: "2027-01-10",
+  settings: { ...defaultIsSettings, hiway: 100, bulletin: 0, loyer: 0, ndf: 200, ik: 100 }
+};
+
+describe("plan SASU IS 2027", () => {
+  it("affecte d'abord les fixes puis les frais, sans compter deux fois les budgets", () => {
+    const plan = computeIsPlan(input);
+    expect(plan.fixed).toBe(1200);
+    expect(plan.observedIk).toBe(100.3);
+    expect(plan.ik).toBe(100.3);
+    expect(plan.ndf).toBe(200);
+    expect(plan.days[0]?.fixedCovered).toBe(1000);
+    expect(plan.days[0]?.expenseCovered).toBe(0);
+    expect(plan.days[1]?.expenseCovered).toBe(300.3);
+    expect(plan.coverageDate).toBe("2027-01-05");
+    expect(plan.afterIs).toBe(374.77);
+  });
+
+  it("isole 2027, déduplique les dates et n'inclut le futur qu'en scénario", () => {
+    const current = computeIsPlan({ ...input, dates: [...input.dates, "2027-01-04"] });
+    expect(current.revenue).toBe(2000);
+    const projected = computeIsPlan({ ...input, includePlanned: true });
+    expect(projected.revenue).toBe(4000);
+    expect(projected.days.filter(d => d.planned).map(d => d.date)).toEqual(["2027-02-01", "2027-02-02"]);
+    expect(projected.observedIk).toBeGreaterThan(current.observedIk);
+  });
+
+  it("applique les TJM d’Activité par mois et distingue les hypothèses saisies de zéro", () => {
+    const plan = computeIsPlan({ ...input, includePlanned: true, ratePeriods: [
+      { clientName: "Client", startDate: "2027-02-01", endDate: null, tjmHt: 1430 },
+      { clientName: "Client", startDate: "2027-01-01", endDate: "2027-01-31", tjmHt: 1230 }
+    ] });
+    expect(plan.revenue).toBe(5320);
+    expect(plan.incomplete).toContain("brut");
+    expect(plan.incomplete).not.toContain("loyer");
+  });
+
+  it("ne met pas de bénéfice en poche lorsque les charges ne sont pas couvertes", () => {
+    const plan = computeIsPlan({ ...input, dates: ["2027-01-04"] });
+    expect(plan.coverageDate).toBeNull();
+    expect(plan.remaining).toBe(500.3);
+    expect(plan.netIllustrative).toBe(0);
+    expect(plan.extraDays).toBe(1);
+  });
+
+  it("applique les taux d’IS par tranche et la date de Paris", () => {
+    expect(estimateCorporateTaxCents(5_000_000, false)).toBe(1_250_000);
+    expect(estimateCorporateTaxCents(5_000_000, true)).toBe(825_000);
+    expect(estimateCorporateTaxCents(-500, true)).toBe(0);
+    expect(isoDateParis(new Date("2026-12-31T23:30:00Z"))).toBe("2027-01-01");
+  });
+
+  it("ne transforme ni un champ inconnu ni une valeur invalide en charge prouvée", () => {
+    const s = parseIsSettings({ brut: null, patronales: -20, cesu: 0, reducedIs: "true", loyer: 290 });
+    expect(s).toMatchObject({ brut: null, patronales: null, cesu: 0, reducedIs: false, loyer: 290 });
+  });
+});
