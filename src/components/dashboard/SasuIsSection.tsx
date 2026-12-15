@@ -5,8 +5,9 @@ import { ArrowUpRight, CalendarCheck, ChevronDown, Landmark, ListChecks, Receipt
 import { useBillableActivity } from "./BillableActivityContext";
 import { useDashboardDummyData, useDashboardDisplayFormat } from "./DashboardDisplayFormatContext";
 import { MonitoringNavLink } from "./DashboardFloatingDock";
-import { expenseCategoryColor, type DashboardTx } from "@/lib/dashboard-metrics";
-import { categoryGlyph } from "@/lib/category-glyph";
+import type { DashboardTx } from "@/lib/dashboard-metrics";
+import { COMPTA_ADMIN_BUCKET_LABEL } from "@/lib/expense-category-map";
+import { DashboardExpensePicto } from "./DashboardExpensePicto";
 import { estimateSasuIsHistory, type HistoricalKey } from "@/lib/sasu-is-history";
 import { isPowensComingStoredLabel, summarizeNdfDigitProForMonth } from "@/lib/ndf-digitpro";
 import { computeIsPlan, defaultIsSettings, isoDateParis, parseIsSettings, type IsSettings, type MoneyKey } from "@/lib/sasu-is-plan";
@@ -41,7 +42,7 @@ function Step({ index, title, icon, children }: { index: string; title: string; 
 
 const fixedKeys = ["hiway", "bulletin", "brut", "patronales", "ancv", "cesu", "loyer", "autres"] as const;
 const fixedGlyphs: Record<typeof fixedKeys[number], string> = {
-  hiway: "Compta & admin", bulletin: "NDF", brut: "BNC", patronales: "Urssaf",
+  hiway: COMPTA_ADMIN_BUCKET_LABEL, bulletin: COMPTA_ADMIN_BUCKET_LABEL, brut: "BNC", patronales: "Urssaf",
   ancv: "ANCV", cesu: "CESU", loyer: "Loyer", autres: "Autres"
 };
 const historicalKeys = ["ndf", "ik", "ancv", "cesu"] as const;
@@ -49,16 +50,14 @@ const isHistoricalKey = (key: MoneyKey): key is HistoricalKey => historicalKeys.
 
 function Lines({ rows }: { rows: Array<[string, string, string?]> }) {
   return <dl className="divide-y divide-[var(--dp-line)] text-sm">
-    {rows.map(([key, value, category]) => {
-      const Glyph = category ? categoryGlyph(category) : null;
-      const color = category ? expenseCategoryColor(category) : undefined;
-      return <div key={key} className="flex min-h-11 items-center justify-between gap-2 py-2">
+    {rows.map(([key, value, category]) => (
+      <div key={key} className="flex min-h-11 items-center justify-between gap-2 py-2">
         <dt className="flex min-w-0 items-center gap-2 text-[var(--dp-muted)]">
-          {Glyph && <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg border bg-[var(--dp-surface)] shadow-sm" style={{ borderColor: color, color }}><Glyph size={14} strokeWidth={2} /></span>}
+          {category && <DashboardExpensePicto category={category} />}
           <span>{key}</span>
         </dt><dd className="shrink-0 text-right font-semibold tabular-nums">{value}</dd>
-      </div>;
-    })}
+      </div>
+    ))}
   </dl>;
 }
 
