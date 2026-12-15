@@ -19,6 +19,7 @@ export type DashboardSection =
   | "full"
   | "activite"
   | "valeur"
+  | "sasu-is"
   | "sasu"
   | "private"
   | "impots"
@@ -32,6 +33,7 @@ export function parseDashboardSection(search: string): DashboardSection {
   if (sp.get("panel") === "valeur-reelle") return "valeur";
   const s = sp.get("section");
   if (s === "activite") return "activite";
+  if (s === "sasu-is") return "sasu-is";
   if (s === "sasu") return "sasu";
   if (s === "private") return "private";
   if (s === "categorisation") return "activite";

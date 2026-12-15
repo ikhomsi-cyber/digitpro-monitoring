@@ -12,7 +12,7 @@ export function SectionThemeSync() {
 
   useEffect(() => {
     let page = "dashboard";
-    if (section === "valeur") page = "valeur";
+    if (section === "valeur" || section === "sasu-is") page = "valeur";
     else if (section === "activite") page = "activite";
     else if (section === "sasu" || section === "private") page = "sasu";
 

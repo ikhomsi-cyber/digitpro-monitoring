@@ -130,6 +130,7 @@ type LazyDashboardSectionKey =
   | "full"
   | "activite"
   | "valeur"
+  | "sasu-is"
   | "impots"
   | "pilote"
   | "courses"
@@ -166,6 +167,11 @@ const ValeurReelleClient = dynamic(
       default: mod.ValeurReelleClient
     })),
   { loading: () => null }
+);
+
+const SasuIsSection = dynamic(
+  () => import("@/components/dashboard/SasuIsSection").then(mod => mod.SasuIsSection),
+  { loading: () => <p role="status">Chargement du suivi SASU IS…</p> }
 );
 
 const ImpotsSection = dynamic(
@@ -1137,6 +1143,9 @@ export function DashboardClient({
           onNdfArbitration={onNdfArbitration}
         />
       </div>
+      ) : null}
+      {dashboardSection === "sasu-is" ? (
+        <SasuIsSection transactions={transactions} ownerId={ownerId} demoMode={demoMode} loadError={loadError} />
       ) : null}
       {mountedSections.has("valeur") ? (
       <div className={clsx(dashboardSection !== "valeur" && "hidden")} aria-hidden={dashboardSection !== "valeur"}>

@@ -9,6 +9,7 @@ const copy = {
   full: { title: "Vue d’ensemble", description: "Trésorerie, activité et échéances : l’essentiel pour piloter DigitPro." },
   activite: { title: "Activité", description: "Suivez vos jours facturés, vos déplacements et votre objectif annuel." },
   valeur: { title: "Valeur réelle", description: "Ce qu’il reste de l’activité, après charges et provisions." },
+  "sasu-is": { title: "SASU IS 2027", description: "Des jours travaillés au résultat après charges et impôt." },
   sasu: { title: "Flux de la SASU", description: "Analysez les entrées et les dépenses de votre société." },
   private: { title: "Flux personnels", description: "Retrouvez vos entrées et sorties personnelles." },
   impots: { title: "Fiscalité", description: "Conservez une vue claire sur vos provisions et dettes fiscales." },
