@@ -5,7 +5,9 @@ import { ArrowUpRight, CalendarCheck, ChevronDown, Landmark, ListChecks, Receipt
 import { useBillableActivity } from "./BillableActivityContext";
 import { useDashboardDummyData, useDashboardDisplayFormat } from "./DashboardDisplayFormatContext";
 import { MonitoringNavLink } from "./DashboardFloatingDock";
-import type { DashboardTx } from "@/lib/dashboard-metrics";
+import { expenseCategoryColor, type DashboardTx } from "@/lib/dashboard-metrics";
+import { categoryGlyph } from "@/lib/category-glyph";
+import { estimateSasuIsHistory, type HistoricalKey } from "@/lib/sasu-is-history";
 import { isPowensComingStoredLabel, summarizeNdfDigitProForMonth } from "@/lib/ndf-digitpro";
 import { computeIsPlan, defaultIsSettings, isoDateParis, parseIsSettings, type IsSettings, type MoneyKey } from "@/lib/sasu-is-plan";
 
@@ -37,11 +39,26 @@ function Step({ index, title, icon, children }: { index: string; title: string; 
   </section>;
 }
 
-function Lines({ rows }: { rows: Array<[string, string]> }) {
+const fixedKeys = ["hiway", "bulletin", "brut", "patronales", "ancv", "cesu", "loyer", "autres"] as const;
+const fixedGlyphs: Record<typeof fixedKeys[number], string> = {
+  hiway: "Compta & admin", bulletin: "NDF", brut: "BNC", patronales: "Urssaf",
+  ancv: "ANCV", cesu: "CESU", loyer: "Loyer", autres: "Autres"
+};
+const historicalKeys = ["ndf", "ik", "ancv", "cesu"] as const;
+const isHistoricalKey = (key: MoneyKey): key is HistoricalKey => historicalKeys.some(k => k === key);
+
+function Lines({ rows }: { rows: Array<[string, string, string?]> }) {
   return <dl className="divide-y divide-[var(--dp-line)] text-sm">
-    {rows.map(([key, value]) => <div key={key} className="flex justify-between gap-3 py-2">
-      <dt className="text-[var(--dp-muted)]">{key}</dt><dd className="shrink-0 text-right font-semibold tabular-nums">{value}</dd>
-    </div>)}
+    {rows.map(([key, value, category]) => {
+      const Glyph = category ? categoryGlyph(category) : null;
+      const color = category ? expenseCategoryColor(category) : undefined;
+      return <div key={key} className="flex min-h-11 items-center justify-between gap-2 py-2">
+        <dt className="flex min-w-0 items-center gap-2 text-[var(--dp-muted)]">
+          {Glyph && <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg border bg-[var(--dp-surface)] shadow-sm" style={{ borderColor: color, color }}><Glyph size={14} strokeWidth={2} /></span>}
+          <span>{key}</span>
+        </dt><dd className="shrink-0 text-right font-semibold tabular-nums">{value}</dd>
+      </div>;
+    })}
   </dl>;
 }
 
@@ -85,12 +102,21 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError }: {
     return [...new Set(rows.map(tx => tx.date.slice(0, 7)))].reduce((sum, month) =>
       sum + summarizeNdfDigitProForMonth(rows, month).totalEur, 0);
   }, [transactions, today]);
+  const history = useMemo(() => demoMode || loadError ? {} : estimateSasuIsHistory(transactions, today),
+    [demoMode, loadError, transactions, today]);
+  const effective = useMemo(() => {
+    const values = { ...settings };
+    for (const field of historicalKeys) {
+      if (settings[field] === null && history[field]) values[field] = history[field].annual;
+    }
+    return values;
+  }, [history, settings]);
   const plan = useMemo(() => computeIsPlan({
     dates: activity.sortedIsos, commuteDates: activity.commuteDays,
     extraKmByMonth: activity.mileageExtraKmByMonth, ndfRecorded, ratePeriods: activity.billableRatePeriods,
-    fallbackTjm: activity.tjmHt, today, includePlanned, settings
+    fallbackTjm: activity.tjmHt, today, includePlanned, settings: effective
   }), [activity.sortedIsos, activity.commuteDays, activity.mileageExtraKmByMonth, ndfRecorded,
-    activity.billableRatePeriods, activity.tjmHt, today, includePlanned, settings]);
+    activity.billableRatePeriods, activity.tjmHt, today, includePlanned, effective]);
 
   const euro = fmt.euro;
   const pct = (amount: number, total: number) => total > 0 ? Math.min(100, 100 * amount / total) : 0;
@@ -127,8 +153,8 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError }: {
         <p className="text-xl font-semibold tabular-nums">{euro(plan.fixedCovered)} <span className="text-sm font-normal text-[var(--dp-muted)]">/ {euro(plan.fixed)}</span></p>
         <div role="progressbar" aria-label="Couverture des charges fixes" aria-valuenow={fmt.percent0to100(pct(plan.fixedCovered, plan.fixed))} className="h-2 overflow-hidden rounded-full bg-[var(--dp-accent-soft)]"><div className="h-full rounded-full bg-[var(--dp-accent)]" style={{ width: `${fmt.percent0to100(pct(plan.fixedCovered, plan.fixed))}%` }} /></div>
         <Lines rows={plan.fixedItems.map((item, index) => {
-          const key = (["hiway","bulletin","brut","patronales","ancv","cesu","loyer","autres"] as const)[index]!;
-          return [item.label, settings[key] === null ? "À renseigner" : euro(item.amount)];
+          const key = fixedKeys[index]!;
+          return [item.label, effective[key] === null ? "À renseigner" : euro(item.amount), fixedGlyphs[key]];
         })} />
         {payrollPending && <p className="text-xs text-[var(--dp-muted)]">Objectif 4 trimestres : coût de paie à faire confirmer, pas encore sécurisé.</p>}
         {plan.fixedCoverageDate && !masked && <p className="text-xs">Seuil des charges fixes saisies : {labelDate(plan.fixedCoverageDate)}.</p>}
@@ -136,7 +162,19 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError }: {
       <Step index="02" title="Notes de frais et IK" icon={<ReceiptText size={20} />}>
         <p className="text-xl font-semibold tabular-nums">{euro(plan.expenseCovered)} <span className="text-sm font-normal text-[var(--dp-muted)]">/ {euro(plan.expenses)}</span></p>
         <div role="progressbar" aria-label="Couverture des frais" aria-valuenow={fmt.percent0to100(pct(plan.expenseCovered, plan.expenses))} className="h-2 overflow-hidden rounded-full bg-[var(--dp-accent-soft)]"><div className="h-full rounded-full bg-[var(--dp-accent)]" style={{ width: `${fmt.percent0to100(pct(plan.expenseCovered, plan.expenses))}%` }} /></div>
-        <Lines rows={[["Provision NDF", euro(plan.ndf)], ["Dont NDF perso taguées (TTC)", euro(plan.observedNdf)], ["Provision IK", euro(plan.ik)], ["Dont trajets Activité estimés", euro(plan.observedIk)]]} />
+        <Lines rows={[["Provision NDF", euro(plan.ndf), "NDF"], ["Dont NDF perso taguées (TTC)", euro(plan.observedNdf)], ["Provision IK", euro(plan.ik), "IK"], ["Dont trajets Activité estimés", euro(plan.observedIk)]]} />
+        {(["ndf", "ik"] as const).some(k => history[k]) ? (
+          <div className="space-y-1 rounded-xl bg-[var(--dp-accent-soft)] p-3 text-xs leading-relaxed" aria-label="Moyennes historiques Qonto">
+            <p className="font-semibold">Moyennes des remboursements Qonto pro</p>
+            {(["ndf", "ik"] as const).map(k => {
+              const estimate = history[k];
+              return estimate ? <p key={k}>{k.toUpperCase()} : {euro(estimate.monthly)}/mois · {fmt.int(estimate.months)} mois observés ({estimate.years.join(" et ")})</p> : null;
+            })}
+            <p className="text-[var(--dp-muted)]">Les mois ouverts et les mois sans historique suffisant sont exclus.</p>
+          </div>
+        ) : !demoMode && !loadError ? (
+          <p className="text-xs text-[var(--dp-muted)]">Pas assez de remboursements Qonto identifiables pour proposer une moyenne fiable.</p>
+        ) : null}
         <p className="text-xs leading-relaxed text-[var(--dp-muted)]">Montant retenu = le plus élevé entre l’enveloppe annuelle et les frais relevés. Un remboursement bancaire ne compte pas une deuxième fois. Les IK reprennent le barème de l’app à confirmer pour 2027.</p>
         {plan.coverageDate && !masked && <p className="text-xs">Seuil de toutes les charges saisies : {labelDate(plan.coverageDate)}.</p>}
       </Step>
@@ -149,14 +187,15 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError }: {
 
     <details className="dp-panel group p-4 sm:p-5">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold"><span>Hypothèses 2027</span><ChevronDown size={18} className="transition group-open:rotate-180" aria-hidden /></summary>
-      <p className="mt-2 text-sm text-[var(--dp-muted)]">Les montants sont gardés sur ce navigateur. Saisis 0 si le poste ne s’applique pas. Hiway et le loyer sont préremplis, à ajuster si besoin.</p>
+      <p className="mt-2 text-sm text-[var(--dp-muted)]">Les montants saisis sont gardés sur ce navigateur. Pour les postes avec historique, efface le champ pour revenir à la suggestion. Saisis 0 si un poste ne s’applique pas.</p>
       {saveError && <p role="alert" className="mt-2 text-sm">Impossible d’enregistrer sur cet appareil.</p>}
       {masked ? <p className="mt-3 text-sm">La saisie est masquée en mode données fictives.</p> : <fieldset disabled={!settingsReady} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <legend className="sr-only">Montants à provisionner</legend>
         {Object.entries(labels).map(([field, [label, help]]) => {
           const k = field as MoneyKey;
+          const suggested = isHistoricalKey(k) ? history[k] : undefined;
           return <label key={k} className="grid min-w-0 gap-1 text-sm font-medium">
-            {label}<input type="number" min={0} max={10_000_000} step="0.01" inputMode="decimal" value={settings[k] ?? ""} placeholder="À renseigner"
+            {label}<input type="number" min={0} max={10_000_000} step="0.01" inputMode="decimal" value={settings[k] ?? ""} placeholder={suggested ? String(suggested.annual) : "À renseigner"}
               className="min-w-0 rounded-xl border border-[var(--dp-line)] bg-[var(--dp-surface)] p-2 text-base tabular-nums"
               onChange={e => { if (!e.currentTarget.validity.badInput) {
                 const number = e.currentTarget.valueAsNumber;
@@ -164,6 +203,9 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError }: {
                 else if (Number.isFinite(number) && number >= 0 && number <= 10_000_000) updateSettings({ [k]: number });
               } }} />
             <span className="text-xs font-normal text-[var(--dp-muted)]">{help}</span>
+            {suggested && <span className="text-xs font-normal text-[var(--dp-accent)]">
+              {settings[k] === null ? "Prérempli d’après Qonto" : "Suggestion Qonto"} : {euro(suggested.annual)}/an · {fmt.int(suggested.months)} mois observés ({suggested.years.join(" et ")})
+            </span>}
           </label>;
         })}
         <label className="flex items-start gap-2 text-sm sm:col-span-2"><input className="mt-1 size-4 accent-[var(--dp-accent)]" type="checkbox" checked={settings.reducedIs} onChange={e => updateSettings({ reducedIs: e.target.checked })} />
