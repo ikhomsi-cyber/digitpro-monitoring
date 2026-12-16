@@ -6,7 +6,6 @@ import { useBillableActivity } from "./BillableActivityContext";
 import { useDashboardDummyData, useDashboardDisplayFormat } from "./DashboardDisplayFormatContext";
 import { MonitoringNavLink } from "./DashboardFloatingDock";
 import type { DashboardTx } from "@/lib/dashboard-metrics";
-import { COMPTA_ADMIN_BUCKET_LABEL } from "@/lib/expense-category-map";
 import { DashboardExpensePicto } from "./DashboardExpensePicto";
 import { estimateSasuIsHistory, type HistoricalAmount, type HistoricalKey } from "@/lib/sasu-is-history";
 import { isPowensComingStoredLabel, summarizeNdfDigitProForMonth } from "@/lib/ndf-digitpro";
@@ -43,7 +42,7 @@ function Step({ index, title, icon, children }: { index: string; title: string; 
 
 const fixedKeys = ["hiway", "bulletin", "brut", "patronales", "ancv", "cesu", "loyer", "autres"] as const;
 const fixedGlyphs: Record<typeof fixedKeys[number], string> = {
-  hiway: COMPTA_ADMIN_BUCKET_LABEL, bulletin: COMPTA_ADMIN_BUCKET_LABEL, brut: "BNC", patronales: "Urssaf",
+  hiway: "Hiway", bulletin: "Hiway", brut: "BNC", patronales: "Urssaf",
   ancv: "ANCV", cesu: "CESU", loyer: "Loyer", autres: "Autres"
 };
 const historicalKeys = ["ndf", "ik", "ancv", "cesu"] as const;
@@ -219,7 +218,7 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError, hiwa
         }).filter(([label]) => label !== "ANCV" && label !== "CESU")} />
         <p className="text-xs text-[var(--dp-muted)]">Objectif 4 trimestres : le brut et les cotisations patronales 2027 restent à confirmer avec Hiway.</p>
         {!masked && Object.keys(breakdown).length > 0 && <details className="text-xs text-[var(--dp-muted)]"><summary className="cursor-pointer">Détail de l’enveloppe des autres charges</summary>
-          <Lines rows={Object.entries(breakdown).map(([key, amount]) => [fixedBreakdownLabels[key as keyof typeof fixedBreakdownLabels], euro(amount)])} />
+          <Lines rows={Object.entries(breakdown).map(([key, amount]) => [fixedBreakdownLabels[key as keyof typeof fixedBreakdownLabels], euro(amount), key === "hiwayExtra" ? "Hiway" : undefined])} />
           <p>Hypothèses de départ. Le complément Hiway est une marge sur le forfait existant, pas un deuxième abonnement.</p></details>}
       </Step>
       <Step index="02" title="Notes de frais et IK" icon={<ReceiptText size={20} />}>
