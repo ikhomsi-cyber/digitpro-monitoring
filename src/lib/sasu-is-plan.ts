@@ -4,12 +4,12 @@ import { annualMileageAllowanceEur, commuteRoundTripKm } from "./pluxee-commute-
 import { getFrenchPublicHolidaysForYear } from "./fr-public-holidays";
 
 export const SASU_IS_YEAR = 2027;
-export const sasuIsMoneyKeys = ["hiway", "bulletin", "brut", "patronales", "ancv", "cesu", "loyer", "autres", "ndf", "ik", "reintegrations"] as const;
+export const sasuIsMoneyKeys = ["hiway", "bulletin", "brut", "patronales", "ancv", "cesu", "loyer", "autres", "ndf", "ik", "marge", "reintegrations"] as const;
 export type MoneyKey = typeof sasuIsMoneyKeys[number];
 export type IsSettings = Record<MoneyKey, number | null> & { reducedIs: boolean };
 export const defaultIsSettings: IsSettings = {
   hiway: 125, bulletin: 25, brut: null, patronales: null, ancv: null, cesu: null,
-  loyer: 290, autres: null, ndf: null, ik: null, reintegrations: null, reducedIs: false
+  loyer: 290, autres: null, ndf: null, ik: null, marge: 0, reintegrations: null, reducedIs: false
 };
 
 export function parseIsSettings(value: unknown): IsSettings {
@@ -117,4 +117,52 @@ export function computeIsPlan(input: Inputs) {
     incomplete: sasuIsMoneyKeys.filter(key => s[key] === null),
     netIllustrative: eur(Math.round(Math.max(0, cents(result.afterIs)) * 0.686))
   };
+}
+
+export const fixedBreakdownLabels = {
+  hiwayExtra: "Complément Hiway / comptabilité", bank: "Qonto", telecom: "Téléphone et internet",
+  cfe: "CFE (historique)", software: "Logiciels et formalités"
+} as const;
+export type FixedBreakdown = Partial<Record<keyof typeof fixedBreakdownLabels, number>>;
+export function parseBudgetImport(raw: unknown): { settings: Partial<IsSettings>; fixedBreakdown: FixedBreakdown } | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const { settings, fixedBreakdown } = raw as { settings?: Record<string, unknown>; fixedBreakdown?: Record<string, unknown> };
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) return null;
+  const valid = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 10_000_000;
+  const values = sasuIsMoneyKeys.flatMap(key => valid(settings[key]) ? [[key, settings[key]]] : []);
+  if (!values.length) return null;
+  return { settings: Object.fromEntries(values), fixedBreakdown: Object.fromEntries(
+    Object.keys(fixedBreakdownLabels).flatMap(key => valid(fixedBreakdown?.[key]) ? [[key, fixedBreakdown?.[key]]] : [])) };
+}
+export const isBudgetGroups = ["essentiels", "frais", "avantages", "marge"] as const;
+export type IsBudgetGroup = typeof isBudgetGroups[number];
+export type IsBudgetTracking = Partial<Record<IsBudgetGroup, { spent: number; closed: boolean }>>;
+
+export function parseBudgetTracking(raw: unknown): IsBudgetTracking {
+  if (typeof raw !== "object" || raw === null) return {};
+  const data = raw as IsBudgetTracking;
+  return Object.fromEntries(isBudgetGroups.flatMap(key => {
+    const row = data[key];
+    return row && typeof row.spent === "number" && Number.isFinite(row.spent) && row.spent >= 0 && row.spent <= 10_000_000
+      ? [[key, { spent: row.spent, closed: row.closed === true }]] : [];
+  }));
+}
+
+/** Réserve de pilotage, distincte du résultat fiscal : les dépenses consommées ne sont pas un reliquat. */
+export function allocateIsBudget(revenue: number, targets: Record<IsBudgetGroup, number>, tracking: IsBudgetTracking) {
+  let available = cents(revenue);
+  let cumulative = 0;
+  const groups = isBudgetGroups.map(key => {
+    const planned = Math.max(0, cents(targets[key]));
+    const spent = cents(tracking[key]?.spent ?? 0);
+    const closed = tracking[key]?.closed === true;
+    const target = closed ? spent : Math.max(spent, planned);
+    cumulative += target;
+    const funded = Math.min(available, target);
+    available -= funded;
+    return { key, planned: eur(planned), target: eur(target), funded: eur(funded), spent: eur(spent), closed,
+      balance: eur(Math.max(0, funded - spent)), toFund: eur(target - funded), cumulative: eur(cumulative),
+      overrun: eur(Math.max(0, spent - planned)) };
+  });
+  return { groups, target: eur(cumulative), remaining: eur(groups.reduce((sum, group) => sum + cents(group.toFund), 0)), unallocated: eur(available) };
 }

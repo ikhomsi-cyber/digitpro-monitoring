@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { clsx } from "clsx";
 
 /** Pictogramme par catégorie de dépense (macro bucket ou Bankin). */
@@ -40,7 +41,9 @@ export function DashboardExpensePicto({ category, selected = false }: { category
       data-expense-picto={category}
       aria-hidden="true"
     >
-      {expenseCategoryPicto(category)}
+      {/\bhiway\b/i.test(category)
+        ? <Image src="/brands/hiway.png" alt="" width={24} height={24} className="rounded-full" unoptimized />
+        : expenseCategoryPicto(category)}
     </span>
   );
 }
