@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeIsPlan, defaultIsSettings, estimateCorporateTaxCents, isoDateParis, parseIsSettings } from "../src/lib/sasu-is-plan";
+import { parseBudgetImport, allocateIsBudget, parseBudgetTracking, computeIsPlan, defaultIsSettings, estimateCorporateTaxCents, isoDateParis, parseIsSettings } from "../src/lib/sasu-is-plan";
 
 const input = {
   dates: ["2026-12-30", "2027-01-04", "2027-01-05", "2027-02-01", "2027-02-02", "2028-01-10"],
@@ -62,4 +62,30 @@ describe("plan SASU IS 2027", () => {
     const s = parseIsSettings({ brut: null, patronales: -20, cesu: 0, reducedIs: "true", loyer: 290 });
     expect(s).toMatchObject({ brut: null, patronales: null, cesu: 0, reducedIs: false, loyer: 290 });
   });
+});
+
+describe("couverture des réserves", () => {
+  const targets = { essentiels: 1200, frais: 1000, avantages: 500, marge: 300 };
+  it("affecte les recettes dans l'ordre et réduit le disponible des dépenses partielles", () => {
+    const budget = allocateIsBudget(1750, targets, { essentiels: { spent: 400, closed: false } });
+    expect(budget.groups.map(g => [g.funded, g.balance])).toEqual([[1200, 800], [550, 550], [0, 0], [0, 0]]);
+    expect(budget.remaining).toBe(1250);
+  });
+  it("vide la jauge et réaffecte le solde d'une réserve clôturée sans effacer le payé", () => {
+    const budget = allocateIsBudget(1750, targets, { essentiels: { spent: 400, closed: true } });
+    expect(budget.groups.map(g => [g.target, g.funded, g.balance])).toEqual([[400, 400, 0], [1000, 1000, 1000], [500, 350, 350], [300, 0, 0]]);
+    expect(budget.remaining).toBe(450);
+  });
+  it("conserve un dépassement plutôt que de déclarer la dépense intégralement financée", () => {
+    const budget = allocateIsBudget(1300, targets, { essentiels: { spent: 1400, closed: true } });
+    expect(budget.groups[0]).toMatchObject({ funded: 1300, balance: 0, toFund: 100, overrun: 200 });
+  });
+  it("restaure des saisies valables sans accepter un solde négatif", () => {
+    expect(parseBudgetTracking({ frais: { spent: -100, closed: true }, marge: { spent: 10, closed: true } })).toEqual({ marge: { spent: 10, closed: true } });
+  });
+});
+
+it("importe seulement les valeurs locales valides sans changer le suivi des dépenses", () => {
+  expect(parseBudgetImport({settings:{brut:4100,marge:1500,cesu:0,ndf:-1,unknown:1},tracking:{},fixedBreakdown:{bank:99,unknown:300}})).toEqual({settings:{brut:4100,marge:1500,cesu:0},fixedBreakdown:{bank:99}});
+  expect(parseBudgetImport({settings:{ndf:-1}})).toBeNull();
 });

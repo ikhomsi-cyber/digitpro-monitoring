@@ -10,19 +10,20 @@ import { COMPTA_ADMIN_BUCKET_LABEL } from "@/lib/expense-category-map";
 import { DashboardExpensePicto } from "./DashboardExpensePicto";
 import { estimateSasuIsHistory, type HistoricalAmount, type HistoricalKey } from "@/lib/sasu-is-history";
 import { isPowensComingStoredLabel, summarizeNdfDigitProForMonth } from "@/lib/ndf-digitpro";
-import { computeIsPlan, defaultIsSettings, isoDateParis, parseIsSettings, type IsSettings, type MoneyKey } from "@/lib/sasu-is-plan";
+import { allocateIsBudget, computeIsPlan, defaultIsSettings, fixedBreakdownLabels, isoDateParis, parseBudgetImport, parseBudgetTracking, parseIsSettings, type FixedBreakdown, type IsBudgetGroup, type IsBudgetTracking, type IsSettings, type MoneyKey } from "@/lib/sasu-is-plan";
 
 const labels: Record<MoneyKey, [string, string]> = {
   hiway: ["Abonnement Hiway", "€/mois, sur 12 mois"],
   bulletin: ["Bulletin Hiway", "€/mois, sur 12 mois"],
   brut: ["Salaire brut annuel", "Montant à confirmer pour viser 4 trimestres"],
-  patronales: ["Cotisations patronales annuelles", "Hors part salariale, déjà comprise dans le brut"],
+  patronales: ["Cotisations patronales annuelles", "Inclut la mutuelle lorsqu’elle figure sur le bulletin. N’ajoute pas Wemind une deuxième fois."],
   ancv: ["ANCV / chèques-vacances", "Enveloppe annuelle, si applicable"],
   cesu: ["CESU préfinancé", "Enveloppe annuelle, si applicable"],
   loyer: ["Loyer versé au dirigeant", "€/mois, à partir de janvier 2027"],
-  autres: ["Autres charges fixes", "€/an : CFE, assurance, banque, logiciels…"],
+  autres: ["Autres charges fixes", "€/an : CFE, banque, télécom, logiciels, formalités et éventuel complément Hiway"],
   ndf: ["Enveloppe NDF annuelle", "Total TTC prévu, y compris les frais déjà relevés"],
   ik: ["Enveloppe IK annuelle", "Total prévu, y compris les trajets déjà comptés"],
+  marge: ["Achats ponctuels et imprévus", "Réserve de trésorerie, non déduite automatiquement du bénéfice fiscal"],
   reintegrations: ["Réintégrations fiscales", "Charges non déductibles et autres réintégrations, à confirmer"]
 };
 
@@ -69,6 +70,12 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError, hiwa
   const fmt = useDashboardDisplayFormat();
   const key = `digitpro:sasu-is:2027:v1:${demoMode ? "demo" : (ownerId ?? "local")}`;
   const [settings, setSettings] = useState<IsSettings>({ ...defaultIsSettings });
+  const trackingKey = key + ":budget-tracking";
+  const [tracking, setTracking] = useState<IsBudgetTracking>({});
+  const [breakdown, setBreakdown] = useState<FixedBreakdown>({});
+  const [importText, setImportText] = useState("");
+  const [importStatus, setImportStatus] = useState("");
+  const breakdownKey = key + ":fixed-breakdown";
   const [settingsReady, setSettingsReady] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [includePlanned, setIncludePlanned] = useState(false);
@@ -78,10 +85,15 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError, hiwa
   useEffect(() => {
     try {
       const current = window.localStorage.getItem(key);
-      setSettings(current ? parseIsSettings(JSON.parse(current)) : { ...defaultIsSettings });
+      const savedTracking = window.localStorage.getItem(trackingKey);
+      setTracking(savedTracking ? parseBudgetTracking(JSON.parse(savedTracking)) : {});
+      const saved = current ? JSON.parse(current) : null;
+      const savedBreakdown = window.localStorage.getItem(breakdownKey);
+      setBreakdown(savedBreakdown ? (parseBudgetImport({ settings: { autres: 0 }, fixedBreakdown: JSON.parse(savedBreakdown) })?.fixedBreakdown ?? {}) : {});
+      setSettings(saved ? parseIsSettings(saved) : { ...defaultIsSettings });
     } catch { setSaveError(true); }
     setSettingsReady(true);
-  }, [key]);
+  }, [key, trackingKey, breakdownKey]);
   useEffect(() => {
     const refresh = () => setToday(isoDateParis(new Date()));
     const timer = window.setInterval(refresh, 60_000);
@@ -92,6 +104,13 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError, hiwa
     const next = { ...settings, ...patch };
     setSettings(next);
     try { window.localStorage.setItem(key, JSON.stringify(next)); setSaveError(false); }
+    catch { setSaveError(true); }
+  };
+
+  const updateTracking = (group: IsBudgetGroup, patch: Partial<{ spent: number; closed: boolean }>) => {
+    const next = { ...tracking, [group]: { spent: 0, closed: false, ...tracking[group], ...patch } };
+    setTracking(next);
+    try { window.localStorage.setItem(trackingKey, JSON.stringify(next)); setSaveError(false); }
     catch { setSaveError(true); }
   };
 
@@ -123,7 +142,10 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError, hiwa
   const pct = (amount: number, total: number) => total > 0 ? Math.min(100, 100 * amount / total) : 0;
   const missing = plan.incomplete.length;
   const resultIsTentative = missing > 0 || Boolean(loadError);
-  const payrollPending = settings.brut === null || settings.patronales === null;
+  const advantages = Math.round(((effective.ancv ?? 0) + (effective.cesu ?? 0)) * 100) / 100;
+  const targets = { essentiels: Math.max(0, plan.fixed - advantages), frais: plan.expenses, avantages: advantages, marge: effective.marge ?? 0 };
+  const tracked = allocateIsBudget(plan.revenue, targets, masked || demoMode ? {} : tracking);
+  const targetNames: Record<IsBudgetGroup, string> = { essentiels: "Fonctionnement et paie", frais: "IK et notes de frais", avantages: "ANCV et CESU", marge: "Achats ponctuels et imprévus" };
   const rows = [...plan.days].reverse();
   return <div className="space-y-4 text-[var(--dp-ink)]">
     <header className="dp-panel space-y-5 overflow-hidden p-4 sm:p-6">
@@ -131,38 +153,76 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError, hiwa
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--dp-accent)]">DigitPro Consulting · Exercice 2027</p>
           <h2 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">De l’activité au résultat</h2>
-          <p className="mt-2 max-w-xl text-sm text-[var(--dp-muted)]">Tes jours cochés alimentent d’abord les charges de l’année, puis les frais. Le solde est une estimation, pas un montant à virer.</p>
+          <p className="mt-2 max-w-xl text-sm text-[var(--dp-muted)]">Tes jours travaillés alimentent les quatre réserves dans l’ordre. Le CA généré n’est pas le CA encaissé.</p>
         </div>
         <MonitoringNavLink href="/dashboard?section=activite" className="inline-flex items-center gap-2 rounded-xl border border-[var(--dp-line)] px-3 py-2 text-sm font-semibold">Ouvrir Activité <ArrowUpRight size={15} aria-hidden /></MonitoringNavLink>
       </div>
       <div className="grid gap-3 rounded-2xl bg-[var(--dp-accent-soft)] p-4 sm:grid-cols-3">
         <div><p className="text-xs font-semibold">CA HT généré estimé</p><p className="mt-1 text-2xl font-semibold tabular-nums" data-testid="sasu-is-ca">{activity.hydrated ? euro(plan.revenue) : "…"}</p></div>
         <div><p className="text-xs font-semibold">{includePlanned ? "Jours cochés, prévus inclus" : "Jours travaillés cochés"}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{activity.hydrated ? fmt.int(plan.days.length) : "…"}</p></div>
-        <div><p className="text-xs font-semibold">Reste à couvrir{resultIsTentative ? " · provisoire" : ""}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{euro(plan.remaining)}</p></div>
+        <div><p className="text-xs font-semibold">Reste à provisionner{resultIsTentative ? " · provisoire" : ""}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{euro(tracked.remaining)}</p></div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="inline-flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="accent-[var(--dp-accent)]" checked={includePlanned} onChange={e => setIncludePlanned(e.target.checked)} /> Inclure les jours futurs cochés</label>
-        {plan.extraDays !== null && plan.remaining > 0 ? <p className="text-xs text-[var(--dp-muted)]">Encore ≈ {fmt.int(plan.extraDays)} j à {euro(plan.nextRate)} HT/j</p> : null}
+        {plan.nextRate > 0 && tracked.remaining > 0 ? <p className="text-xs text-[var(--dp-muted)]">Encore ≈ {fmt.int(Math.ceil(tracked.remaining / plan.nextRate))} j à {euro(plan.nextRate)} HT/j</p> : null}
       </div>
       {includePlanned && <p className="text-xs text-[var(--dp-muted)]">Mode scénario : les jours futurs ne sont ni travaillés ni encaissés.</p>}
       {loadError && <p role="status" className="text-sm text-[var(--dp-muted)]">Historique des transactions incomplet. Vérifie les NDF avant d’utiliser l’estimation.</p>}
       {resultIsTentative && <p role="status" className="rounded-xl border border-[var(--dp-line)] px-3 py-2 text-sm">{missing ? `${fmt.int(missing)} hypothèse(s) à renseigner : les champs vides ne sont pas inclus.` : "Estimation à vérifier."}</p>}
     </header>
 
+
+    {!masked && <section className="dp-panel space-y-4 p-4 sm:p-5" aria-labelledby="annual-reserve">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div><h2 id="annual-reserve" className="dp-panel-title">Réserves 2027</h2>
+          <p className="mt-1 text-xs text-[var(--dp-muted)]">Budget à couvrir : <strong>{euro(tracked.target)}</strong> · CA non affecté : {euro(tracked.unallocated)}</p></div>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        {tracked.groups.map((group, index) => {
+          const title = targetNames[group.key];
+          const fill = pct(group.balance, group.target);
+          return <section key={group.key} className="min-w-0 space-y-3 rounded-xl border border-[var(--dp-line)] p-3" aria-labelledby={`is-budget-${group.key}`}>
+            <div className="flex items-start gap-2">
+              <DashboardExpensePicto category={["Loyer", "IK", "CESU", "Autres"][index]!} />
+              <div><h3 id={`is-budget-${group.key}`} className="font-semibold">{index + 1}. {title}</h3>
+                <p className="text-xs text-[var(--dp-muted)]">Budget initial : {euro(group.planned)}{group.closed ? " · Clôturé" : ""}</p></div>
+            </div>
+            <p className="text-lg font-semibold tabular-nums">{euro(group.balance)} <span className="text-xs font-normal text-[var(--dp-muted)]">en réserve</span></p>
+            <div role="progressbar" aria-label={`Réserve disponible : ${title}`} aria-valuenow={Math.round(fill)} aria-valuetext={`${euro(group.balance)} en réserve`} className="h-2 overflow-hidden rounded-full bg-[var(--dp-accent-soft)]"><div className="h-full rounded-full bg-[var(--dp-accent)]" style={{ width: `${fill}%` }} /></div>
+            <p className="text-xs text-[var(--dp-muted)]">{euro(group.funded)} affectés · {euro(group.toFund)} à financer{group.overrun ? ` · Dépassement : ${euro(group.overrun)}` : ""}</p>
+            {!group.closed && plan.nextRate > 0 && <p className="text-xs text-[var(--dp-muted)]">Palier cumulé : {fmt.int(Math.ceil(group.cumulative / plan.nextRate))} j à {euro(plan.nextRate)} HT/j</p>}
+            {!demoMode && <fieldset disabled={!settingsReady} className="space-y-2">
+              <label className="grid gap-1 text-xs font-medium">Dépenses cumulées pour {title.toLowerCase()}
+                <input className="w-full rounded-lg border border-[var(--dp-line)] bg-[var(--dp-surface)] px-2 py-1.5 text-base" type="number" min={0} max={10_000_000} step="0.01" inputMode="decimal" value={tracking[group.key]?.spent || ""} placeholder="0 €"
+                  onChange={event => {
+                    const el = event.currentTarget;
+                    if (!el.validity.badInput && (el.value === "" || (Number.isFinite(el.valueAsNumber) && el.valueAsNumber >= 0 && el.valueAsNumber <= 10_000_000))) updateTracking(group.key, { spent: el.value === "" ? 0 : el.valueAsNumber });
+                  }} />
+              </label>
+              <label className="flex items-start gap-2 text-xs"><input type="checkbox" className="accent-[var(--dp-accent)]" checked={group.closed} onChange={event => updateTracking(group.key, { closed: event.target.checked })} />
+                Clôturer {title.toLowerCase()} et libérer le solde non dépensé
+              </label>
+            </fieldset>}
+          </section>;
+        })}
+      </div>
+      {saveError && <p role="alert" className="text-sm">Impossible d’enregistrer sur cet appareil.</p>}
+      <p className="text-xs text-[var(--dp-muted)]">La jauge montre l’argent affecté moins tes dépenses saisies. Clôturer ramène la réserve à zéro et réaffecte le solde non dépensé ; décoche pour rouvrir. Aucun paiement, aucune écriture comptable. Saisie enregistrée sur ce navigateur.</p>
+      <p className="text-xs text-[var(--dp-muted)]">TVA, dettes des exercices précédents et provision d’IS à garder à part. La marge de trésorerie n’est pas une charge fiscale déductible.</p>
+    </section>}
+
     <div className="grid gap-4 xl:grid-cols-3">
-      <Step index="01" title="Charges fixes annuelles" icon={<Landmark size={20} />}>
-        <p className="text-xl font-semibold tabular-nums">{euro(plan.fixedCovered)} <span className="text-sm font-normal text-[var(--dp-muted)]">/ {euro(plan.fixed)}</span></p>
-        <div role="progressbar" aria-label="Couverture des charges fixes" aria-valuenow={fmt.percent0to100(pct(plan.fixedCovered, plan.fixed))} className="h-2 overflow-hidden rounded-full bg-[var(--dp-accent-soft)]"><div className="h-full rounded-full bg-[var(--dp-accent)]" style={{ width: `${fmt.percent0to100(pct(plan.fixedCovered, plan.fixed))}%` }} /></div>
+      <Step index="01" title="Détail du fonctionnement et de la paie" icon={<Landmark size={20} />}>
         <Lines rows={plan.fixedItems.map((item, index) => {
           const key = fixedKeys[index]!;
-          return [item.label, effective[key] === null ? "À renseigner" : euro(item.amount), fixedGlyphs[key]];
-        })} />
-        {payrollPending && <p className="text-xs text-[var(--dp-muted)]">Objectif 4 trimestres : Hiway indique un ordre de grandeur, mais le brut et les cotisations patronales 2027 restent à confirmer.</p>}
-        {plan.fixedCoverageDate && !masked && <p className="text-xs">Seuil des charges fixes saisies : {labelDate(plan.fixedCoverageDate)}.</p>}
+          return [item.label, effective[key] === null ? "À renseigner" : euro(item.amount), fixedGlyphs[key]] as [string, string, string];
+        }).filter(([label]) => label !== "ANCV" && label !== "CESU")} />
+        <p className="text-xs text-[var(--dp-muted)]">Objectif 4 trimestres : le brut et les cotisations patronales 2027 restent à confirmer avec Hiway.</p>
+        {!masked && Object.keys(breakdown).length > 0 && <details className="text-xs text-[var(--dp-muted)]"><summary className="cursor-pointer">Détail de l’enveloppe des autres charges</summary>
+          <Lines rows={Object.entries(breakdown).map(([key, amount]) => [fixedBreakdownLabels[key as keyof typeof fixedBreakdownLabels], euro(amount)])} />
+          <p>Hypothèses de départ. Le complément Hiway est une marge sur le forfait existant, pas un deuxième abonnement.</p></details>}
       </Step>
       <Step index="02" title="Notes de frais et IK" icon={<ReceiptText size={20} />}>
-        <p className="text-xl font-semibold tabular-nums">{euro(plan.expenseCovered)} <span className="text-sm font-normal text-[var(--dp-muted)]">/ {euro(plan.expenses)}</span></p>
-        <div role="progressbar" aria-label="Couverture des frais" aria-valuenow={fmt.percent0to100(pct(plan.expenseCovered, plan.expenses))} className="h-2 overflow-hidden rounded-full bg-[var(--dp-accent-soft)]"><div className="h-full rounded-full bg-[var(--dp-accent)]" style={{ width: `${fmt.percent0to100(pct(plan.expenseCovered, plan.expenses))}%` }} /></div>
         <Lines rows={[["Provision NDF", euro(plan.ndf), "NDF"], ["Dont NDF perso taguées (TTC)", euro(plan.observedNdf)], ["Provision IK", euro(plan.ik), "IK"], ["Dont trajets Activité estimés", euro(plan.observedIk)]]} />
         {(["ndf", "ik"] as const).some(k => history[k]) ? (
           <div className="space-y-1 rounded-xl bg-[var(--dp-accent-soft)] p-3 text-xs leading-relaxed" aria-label="Sources du préremplissage">
@@ -177,7 +237,7 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError, hiwa
           <p className="text-xs text-[var(--dp-muted)]">Pas assez de remboursements Qonto identifiables pour proposer une moyenne fiable.</p>
         ) : null}
         <p className="text-xs leading-relaxed text-[var(--dp-muted)]">Montant retenu = le plus élevé entre l’enveloppe annuelle et les frais relevés. Un remboursement bancaire ne compte pas une deuxième fois. Les IK reprennent le barème de l’app à confirmer pour 2027.</p>
-        {plan.coverageDate && !masked && <p className="text-xs">Seuil de toutes les charges saisies : {labelDate(plan.coverageDate)}.</p>}
+
       </Step>
       <Step index="03" title="Ce que dégage l’activité" icon={<ListChecks size={20} />}>
         <p className="text-xl font-semibold tabular-nums" data-testid="sasu-is-net">{fmt.signedEuro(plan.afterIs)} <span className="text-sm font-normal text-[var(--dp-muted)]">après IS estimé</span></p>
@@ -188,8 +248,30 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError, hiwa
 
     <details className="dp-panel group p-4 sm:p-5">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold"><span>Hypothèses 2027</span><ChevronDown size={18} className="transition group-open:rotate-180" aria-hidden /></summary>
-      <p className="mt-2 text-sm text-[var(--dp-muted)]">Les montants saisis sont gardés sur ce navigateur. Pour les postes avec historique, efface le champ pour revenir à la suggestion. Saisis 0 si un poste ne s’applique pas.</p>
+      <p className="mt-2 text-sm text-[var(--dp-muted)]">Les montants saisis sont gardés sur ce navigateur. Efface un champ pour revenir au préremplissage si disponible. Saisis 0 si un poste ne s’applique pas.</p>
       {saveError && <p role="alert" className="mt-2 text-sm">Impossible d’enregistrer sur cet appareil.</p>}
+      {!masked && !demoMode && <details className="mt-3 rounded-xl border border-[var(--dp-line)] px-3 py-2">
+        <summary className="cursor-pointer text-sm font-medium">Importer un budget sur ce navigateur</summary>
+        <p className="mt-2 text-xs text-[var(--dp-muted)]">Les valeurs importées remplacent les hypothèses correspondantes. Le suivi des dépenses et des coches est conservé. Rien n’est envoyé au serveur.</p>
+        <label className="mt-2 grid gap-1 text-xs">Code de budget JSON
+          <textarea className="rounded-lg border border-[var(--dp-line)] bg-[var(--dp-surface)] p-2 text-base" rows={3} value={importText} maxLength={8192} onChange={event => setImportText(event.target.value)} />
+        </label>
+        <button type="button" disabled={!settingsReady || !importText.trim()} className="mt-2 rounded-lg border border-[var(--dp-line)] px-3 py-2 text-sm disabled:opacity-50" onClick={() => {
+          try {
+            const budget = parseBudgetImport(JSON.parse(importText));
+            if (!budget) { setImportStatus("Code de budget non reconnu."); return; }
+            const next = { ...settings, ...budget.settings };
+            window.localStorage.setItem(key, JSON.stringify(next));
+            window.localStorage.setItem(breakdownKey, JSON.stringify(budget.fixedBreakdown));
+            setSettings(next);
+            setBreakdown(budget.fixedBreakdown);
+            setImportText("");
+            setImportStatus("Budget importé dans ce navigateur.");
+            setSaveError(false);
+          } catch { setImportStatus("Impossible d’enregistrer le budget : vérifie le code ou le stockage du navigateur."); }
+        }}>Appliquer ce budget</button>
+        {importStatus && <p role="status" className="mt-2 text-xs">{importStatus}</p>}
+      </details>}
       {masked ? <p className="mt-3 text-sm">La saisie est masquée en mode données fictives.</p> : <fieldset disabled={!settingsReady} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <legend className="sr-only">Montants à provisionner</legend>
         {Object.entries(labels).map(([field, [label, help]]) => {
