@@ -221,8 +221,8 @@ function ModuleTable({ data, title }: { data?: Table; title: string }) {
   </>;
 }
 
-export function HiwayWorkspace({ section, year, latestYear, demoMode, masked }: {
-  section: HiwaySection; year: number; latestYear: number; demoMode: boolean; masked: boolean;
+export function HiwayWorkspace({ section, year, latestYear, demoMode, localPreview, masked }: {
+  section: HiwaySection; year: number; latestYear: number; demoMode: boolean; localPreview: boolean; masked: boolean;
 }) {
   const router = useRouter();
   const [revision, setRevision] = useState(0);
@@ -232,11 +232,11 @@ export function HiwayWorkspace({ section, year, latestYear, demoMode, masked }: 
   const [importNotice, setImportNotice] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const active = result?.year === year && result.revision === revision ? result : null;
-  const viewerKey = active?.payload?.viewerKey;
+  const viewerKey = localPreview ? "browser-local-preview" : active?.payload?.viewerKey;
   const matchingSnapshot = viewerKey && localSnapshot?.owner === viewerKey ? localSnapshot.snapshot : null;
   const localYear = matchingSnapshot?.years.find(row => row.year === year);
   const source = localYear ?? (active?.payload?.status === "ready" ? active.payload : null);
-  const data = demoMode || masked || hideAmount ? null : source;
+  const data = (demoMode && !localPreview) || masked || hideAmount ? null : source;
   const loading = !active && !demoMode && !masked;
   const current = destinations[section];
 
@@ -260,7 +260,7 @@ export function HiwayWorkspace({ section, year, latestYear, demoMode, masked }: 
   async function importSnapshot(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
-    if (!file || !viewerKey || demoMode || masked) return;
+    if (!file || !viewerKey || (demoMode && !localPreview) || masked) return;
     if (!/\.json$/i.test(file.name) || file.size > HIWAY_SNAPSHOT_MAX_BYTES) {
       setImportNotice("Sélectionnez un relevé Hiway .json de 2 Mo maximum.");
       return;
@@ -300,7 +300,7 @@ export function HiwayWorkspace({ section, year, latestYear, demoMode, masked }: 
         <h2>À suivre</h2>
         {loading ? <p className="hwx-muted" role="status">Chargement du relevé…</p> : null}
         {!loading && hideAmount ? <p className="hwx-muted">Données masquées dans cet espace.</p> : null}
-        {!loading && !data && !hideAmount ? <p className="hwx-muted">{masked ? "Affichage confidentiel : données masquées." : demoMode ? "Recette isolée : aucune donnée réelle n’est chargée." : active?.failed ? "Le relevé n’a pas pu être chargé." : "Aucun relevé Hiway n’est disponible pour cet exercice."}</p> : null}
+        {!loading && !data && !hideAmount ? <p className="hwx-muted">{masked ? "Affichage confidentiel : données masquées." : demoMode ? "Recette isolée : aucun relevé n’est encore ouvert." : active?.failed ? "Le relevé n’a pas pu être chargé." : "Aucun relevé Hiway n’est disponible pour cet exercice."}</p> : null}
         {data ? <dl className="hwx-recap-stats"><div><dt>Factures ouvertes</dt><dd>{nfmt(data.recap?.invoicesOpenCount)}</dd></div><div><dt>Actions à effectuer</dt><dd>{nfmt(data.recap?.tasksOpenCount)}</dd></div></dl> : null}
         {data?.tasks?.length ? <ul className="hwx-task-list">{data.tasks.map(task => <li key={task.id}><strong>{task.title}</strong>{task.detail ? <p>{task.detail}</p> : null}{dateLabel(task.dueDate) ? <small>{dateLabel(task.dueDate)}</small> : null}</li>)}</ul> : null}
         <div className="hwx-recap-foot"><PortalLink className="hwx-text-link">Échanger avec l’agent sur Hiway</PortalLink><small>Le portail reste la référence pour les démarches et mises à jour.</small></div>
@@ -312,7 +312,7 @@ export function HiwayWorkspace({ section, year, latestYear, demoMode, masked }: 
           <div className="hwx-pane-controls">
             <label className="hwx-year">Exercice<select aria-label="Exercice" value={year} onChange={event => router.push(hiwayHref(section, getHiwayYear(event.target.value)))}>{Array.from({ length: Math.max(1, latestYear - HIWAY_ARCHIVE_START_YEAR + 1) }, (_, index) => latestYear - index).map(item => <option key={item} value={item}>{item}</option>)}</select></label>
             {!demoMode && !masked ? <button className="hwx-icon-btn" type="button" aria-label="Recharger le relevé" title="Recharger le relevé" disabled={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw size={17} aria-hidden="true" /></button> : null}
-            {source && !masked && !demoMode ? <button className="hwx-icon-btn" type="button" aria-label="Masquer les données" title={hideAmount ? "Afficher les données" : "Masquer les données"} aria-pressed={hideAmount} onClick={() => setHideAmount(value => !value)}>{hideAmount ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}</button> : null}
+            {source && !masked && (!demoMode || localPreview) ? <button className="hwx-icon-btn" type="button" aria-label="Masquer les données" title={hideAmount ? "Afficher les données" : "Masquer les données"} aria-pressed={hideAmount} onClick={() => setHideAmount(value => !value)}>{hideAmount ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}</button> : null}
           </div>
         </div>
         <div className="hwx-data-status">
@@ -322,7 +322,7 @@ export function HiwayWorkspace({ section, year, latestYear, demoMode, masked }: 
         {data?.coverage ? <p className="hwx-coverage">{data.coverage}</p> : null}
         <div className="hwx-import">
           <div><strong>Relevé Hiway</strong><small>Consultation locale. Le fichier disparaît en quittant l’espace ou en rechargeant la page.</small></div>
-          {viewerKey && !demoMode && !masked ? <div className="hwx-import-actions">
+          {viewerKey && (!demoMode || localPreview) && !masked ? <div className="hwx-import-actions">
             <input ref={inputRef} type="file" accept=".json,application/json" hidden onChange={event => void importSnapshot(event)} />
             <button type="button" className="hwx-import-button" onClick={() => inputRef.current?.click()}><Upload size={15} aria-hidden="true" /> Ouvrir un relevé</button>
             {matchingSnapshot ? <button type="button" className="hwx-import-button" onClick={() => {setLocalSnapshot(null); setImportNotice("Relevé retiré de cette session.");}}>Retirer le relevé</button> : null}

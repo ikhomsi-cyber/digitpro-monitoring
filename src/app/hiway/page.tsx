@@ -14,12 +14,14 @@ export default async function HiwayPage({ searchParams }: {
   const { section, year } = await searchParams;
   const single = (value: string | string[] | undefined) => typeof value === "string" ? value : value?.[0];
   const store = await cookies();
-  const dataMode = getDashboardEffectiveDataMode(getSupabaseRuntimeMode(), store);
+  const runtimeMode = getSupabaseRuntimeMode();
+  const dataMode = getDashboardEffectiveDataMode(runtimeMode, store);
   return <HiwayWorkspace
     section={getHiwaySection(single(section))}
     year={getHiwayYear(single(year))}
     latestYear={getHiwayYear(null)}
     demoMode={dataMode !== "SUPABASE"}
+    localPreview={process.env.VERCEL_ENV === "preview" && runtimeMode === "DEMO"}
     masked={isDashboardDummyDataActive(store)}
   />;
 }
