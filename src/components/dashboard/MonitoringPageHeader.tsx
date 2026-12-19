@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import type { ReactNode } from "react";
-import { Activity, ArrowUpRight, FlaskConical, LayoutDashboard, LockKeyhole } from "lucide-react";
+import { Activity, ArrowLeftRight, ArrowUpRight, FlaskConical, LayoutDashboard, LockKeyhole } from "lucide-react";
 import { useOptionalDashboardSection } from "./DashboardSectionContext";
 import { MonitoringNavLink } from "./DashboardFloatingDock";
 
@@ -34,7 +35,13 @@ export function MonitoringPageHeader({ demoMode, lmnp, controls }: { demoMode: b
           <span>DigitPro</span><span className="dp-breadcrumb-slash" aria-hidden="true">/</span>
           <span className="dp-breadcrumb-scope">{personal ? "Espace personnel" : "Espace professionnel"}</span>
         </div>
-        {controls ? <div className="dp-topbar-controls">{controls}</div> : null}
+
+        <div className="dp-topbar-controls">
+          <Link className="dp-workspace-selector" href="/espaces" prefetch={false} aria-label="Changer d’espace" title="Changer d’espace">
+            <ArrowLeftRight size={17} aria-hidden="true" /><span>Espaces</span>
+          </Link>
+          {controls}
+        </div>
       </div>
       <div className="dp-page-heading">
         <div className="dp-page-title">

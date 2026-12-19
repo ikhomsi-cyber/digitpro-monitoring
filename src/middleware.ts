@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { getSafeAuthRedirect } from "@/lib/auth-redirect";
 import { createServerClient } from "@supabase/ssr";
 import { getSupabaseEnv, reportSupabaseEnvDiagnostics } from "@/lib/supabase/config";
 
@@ -40,6 +41,8 @@ export async function middleware(request: NextRequest) {
   const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/signup");
   const isProtected =
     pathname.startsWith("/dashboard") ||
+    pathname === "/espaces" ||
+    pathname === "/hiway" ||
     pathname.startsWith("/lmnp") ||
     pathname.startsWith("/categorisation") ||
     pathname.startsWith("/parametres");
@@ -47,15 +50,14 @@ export async function middleware(request: NextRequest) {
   if (isProtected && !user) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/login";
-    redirectUrl.searchParams.set("next", pathname);
+    redirectUrl.search = "";
+    redirectUrl.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(redirectUrl);
   }
 
   if (isAuthPage && user) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/dashboard";
-    redirectUrl.search = "";
-    return NextResponse.redirect(redirectUrl);
+    const next = getSafeAuthRedirect(request.nextUrl.searchParams.get("next"));
+    return NextResponse.redirect(new URL(next, request.url));
   }
 
   return response;
@@ -64,6 +66,8 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     "/dashboard/:path*",
+    "/espaces",
+    "/hiway",
     "/lmnp",
     "/lmnp/:path*",
     "/categorisation",
