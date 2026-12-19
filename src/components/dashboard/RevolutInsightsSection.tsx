@@ -757,7 +757,7 @@ export function RevolutInsightsSection({
         {isAnnual ? <p className="text-[10px] text-ink-500 dark:text-white/45">Totaux {selectedYear} · comparaison avec {selectedYear - 1} · courbes de janvier à décembre</p> : null}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="dp-hiway-flow-cards grid grid-cols-1 gap-4 sm:grid-cols-2">
         <InsightCard>
           <div className="flex items-center justify-between gap-2">
             <h3 className="dp-panel-title">Dépenses</h3>

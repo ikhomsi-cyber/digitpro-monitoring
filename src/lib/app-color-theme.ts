@@ -1,6 +1,14 @@
 import { DARK_MODE_LOCAL_STORAGE_KEY } from "./dark-mode-flag";
 
 export const APP_COLOR_THEME_STORAGE_KEY = "digitpro-color-theme";
+export const APP_DESIGN_MODE_STORAGE_KEY = "digitpro-design-mode";
+export const HIWAY_LIGHT_BACKGROUND = "#F9F8FD";
+
+export type AppDesignMode = "digitpro" | "hiway-clone";
+
+export function parseAppDesignMode(value: string | null | undefined): AppDesignMode {
+  return value === "hiway-clone" ? value : "digitpro";
+}
 
 export const APP_COLOR_THEMES = [
   {
@@ -100,19 +108,22 @@ export const APP_APPEARANCE_BOOTSTRAP = `try {
   if (!Object.prototype.hasOwnProperty.call(themes, id)) id = ${JSON.stringify(DEFAULT_APP_COLOR_THEME)};
   var savedDark = read(${JSON.stringify(DARK_MODE_LOCAL_STORAGE_KEY)});
   var preferredDark = savedDark === null ? monitoring : savedDark === '1';
-  var dark = id !== 'cloud' && preferredDark;
+  var design = read(${JSON.stringify(APP_DESIGN_MODE_STORAGE_KEY)}) === 'hiway-clone' ? 'hiway-clone' : 'digitpro';
+  var dark = id !== 'cloud' && design !== 'hiway-clone' && preferredDark;
+  var hiway = ${JSON.stringify(HIWAY_LIGHT_BACKGROUND)};
   var palette = themes[id];
   root.dataset.colorTheme = id;
+  root.dataset.designMode = design;
   root.dataset.preferredDark = preferredDark ? '1' : '0';
   root.classList.toggle('dark', dark);
   root.classList.toggle('privacy-blur', read('privacyBlur') === '1');
   root.style.colorScheme = dark ? 'dark' : 'light';
-  root.style.backgroundColor = dark ? palette.darkBackground : palette.light;
+  root.style.backgroundColor = design === 'hiway-clone' ? hiway : (dark ? palette.darkBackground : palette.light);
   var meta = document.querySelector('meta[name="theme-color"]');
   if (!meta) {
     meta = document.createElement('meta');
     meta.setAttribute('name', 'theme-color');
     document.head.appendChild(meta);
   }
-  meta.setAttribute('content', dark ? palette.darkChrome : palette.light);
+  meta.setAttribute('content', design === 'hiway-clone' ? hiway : (dark ? palette.darkChrome : palette.light));
 } catch {}`;

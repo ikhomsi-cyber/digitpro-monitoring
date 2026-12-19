@@ -5,9 +5,12 @@ import { Check, Palette } from "lucide-react";
 import { clsx } from "clsx";
 import {
   APP_COLOR_THEMES,
+  APP_DESIGN_MODE_STORAGE_KEY,
   APP_COLOR_THEME_STORAGE_KEY,
   DEFAULT_APP_COLOR_THEME,
   parseAppColorTheme,
+  parseAppDesignMode,
+  type AppDesignMode,
   type AppColorTheme
 } from "@/lib/app-color-theme";
 import {DARK_MODE_LOCAL_STORAGE_KEY} from "@/lib/dark-mode-flag";
@@ -20,9 +23,11 @@ function readThemeFromDom(): AppColorTheme {
 
 export function AppColorThemePicker() {
   const [theme, setTheme] = useState<AppColorTheme>(DEFAULT_APP_COLOR_THEME);
+  const [designMode, setDesignMode] = useState<AppDesignMode>("digitpro");
 
   useEffect(() => {
     setTheme(readThemeFromDom());
+    setDesignMode(parseAppDesignMode(document.documentElement.dataset.designMode));
   }, []);
 
   const selectTheme = useCallback((nextTheme: AppColorTheme) => {
@@ -40,15 +45,43 @@ export function AppColorThemePicker() {
     setTheme(nextTheme);
   }, []);
 
+  const selectDesignMode = useCallback((mode: AppDesignMode) => {
+    const root = document.documentElement;
+    root.dataset.designMode = mode;
+    try {
+      window.localStorage.setItem(APP_DESIGN_MODE_STORAGE_KEY, mode);
+    } catch {
+      /* Le choix reste actif jusqu’au prochain chargement. */
+    }
+    syncAppChromeTheme(root.dataset.preferredDark === "1");
+    setDesignMode(mode);
+  }, []);
+
   return (
     <div className="border-t border-ink-100 pt-4 dark:border-white/[0.06]">
+      <label htmlFor="app-design-mode" className="block text-sm font-semibold text-ink-900 dark:text-white">
+        Mode design
+      </label>
+      <p id="app-design-description" className="text-xs text-ink-500 dark:text-white/45">
+        Hiway Clone change uniquement l’interface. Tes chiffres et fonctionnalités restent les mêmes.
+      </p>
+      <select
+        id="app-design-mode"
+        aria-describedby="app-design-description"
+        value={designMode}
+        onChange={(event) => selectDesignMode(parseAppDesignMode(event.target.value))}
+        className="mt-2 mb-5 min-h-11 w-full rounded-xl border border-ink-200 bg-white px-3 text-sm text-ink-900 dark:border-white/15 dark:bg-[var(--dp-surface)] dark:text-white"
+      >
+        <option value="digitpro">DigitPro</option>
+        <option value="hiway-clone">Hiway Clone</option>
+      </select>
       <div className="flex items-center gap-3">
         <span className="grid h-9 w-9 place-items-center rounded-xl bg-ink-100 text-ink-600 dark:bg-white/[0.06] dark:text-white/70">
           <Palette className="h-4 w-4" aria-hidden />
         </span>
         <span>
           <span className="block text-sm font-semibold text-ink-900 dark:text-white">Couleur de l’application</span>
-          <span className="block text-xs text-ink-500 dark:text-white/45">S’applique au tableau de bord et à la navigation</span>
+          <span className="block text-xs text-ink-500 dark:text-white/45">{designMode === "hiway-clone" ? "Ta palette DigitPro est conservée pour ton retour." : "S’applique au tableau de bord et à la navigation"}</span>
         </span>
       </div>
 

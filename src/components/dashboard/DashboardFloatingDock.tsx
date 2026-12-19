@@ -78,6 +78,7 @@ function NavigationItem({
       href={item.href}
       className="dp-nav-link"
       aria-current={active ? "page" : undefined}
+      title={item.label}
       onClick={onClick}
     >
       <DestinationIcon icon={item.icon} size={short ? 22 : 18} active={active} />
@@ -108,7 +109,7 @@ export function DashboardFloatingDock() {
           menu.current?.querySelector("summary")?.focus();
         }
       }}>
-        <summary className="dp-nav-link">
+        <summary className="dp-nav-link" title="Explorer DigitPro">
           <CircleEllipsis aria-hidden="true" size={22} />
           <span>Plus</span>
         </summary>
