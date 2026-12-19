@@ -231,3 +231,63 @@ export async function loadRecentUserTransactionsFromSupabase(
     errorMessage: null
   };
 }
+
+/** Hiway workspace: read the authenticated user's professional ledger only. */
+export async function loadUserProfessionalTransactionsFromSupabase(
+  client: SupabaseServerClient,
+  userId: string,
+  through: string
+): Promise<{ transactions: DashboardTx[]; errorMessage: string | null }> {
+  const page = (index: number) => client.from("transactions")
+    .select("id,date,label,category,category_manual,amount,balance,company,bank_name,scope", index === 0 ? { count: "exact" } : {})
+    .eq("user_id", userId)
+    .eq("scope", "pro")
+    .lte("date", through)
+    .order("date", { ascending: false }).order("id", { ascending: false })
+    .range(index * DASHBOARD_TX_PAGE_SIZE, (index + 1) * DASHBOARD_TX_PAGE_SIZE - 1);
+  const first = await page(0);
+  if (first.error || first.count == null || first.count > DASHBOARD_TX_MAX_ROWS) {
+    return { transactions: [], errorMessage: "Transactions professionnelles indisponibles." };
+  }
+  const rows = [...(first.data ?? [])] as unknown as SupabaseTxRow[];
+  const pages = Math.ceil(first.count / DASHBOARD_TX_PAGE_SIZE);
+  for (let index = 1; index < pages; index += DASHBOARD_TX_FETCH_CONCURRENCY) {
+    const batch = await Promise.all(Array.from({ length: Math.min(DASHBOARD_TX_FETCH_CONCURRENCY, pages - index) }, (_, offset) => page(index + offset)));
+    for (const result of batch) {
+      if (result.error) return { transactions: [], errorMessage: "Transactions professionnelles indisponibles." };
+      rows.push(...(result.data ?? []) as unknown as SupabaseTxRow[]);
+    }
+  }
+  if (rows.length !== first.count || new Set(rows.map(row => row.id)).size !== first.count ||
+      rows.some(row => row.scope !== "pro" || !Number.isFinite(Number(row.amount)))) {
+    return { transactions: [], errorMessage: "Transactions professionnelles incomplètes." };
+  }
+  return { transactions: mapRowsToDashboardTx(rows), errorMessage: null };
+}
+
+/** Only personal advances expressly classified by the user as business expenses. */
+export async function loadUserTaggedBusinessAdvancesFromSupabase(
+  client: SupabaseServerClient, userId: string, since: string, through: string
+): Promise<DashboardTx[] | null> {
+  const page = (index: number) => client.from("transactions")
+    .select("id,date,label,category,category_manual,amount,company,scope", index === 0 ? { count: "exact" } : {})
+    .eq("user_id", userId).eq("scope", "personal").eq("category_manual", true)
+    .eq("category", "NDF DigitPro").lt("amount", 0).gte("date", since).lte("date", through)
+    .order("date", { ascending: false }).order("id", { ascending: false })
+    .range(index * DASHBOARD_TX_PAGE_SIZE, (index + 1) * DASHBOARD_TX_PAGE_SIZE - 1);
+  const first = await page(0);
+  if (first.error || first.count == null || first.count > DASHBOARD_TX_MAX_ROWS) return null;
+  const rows = [...(first.data ?? [])] as unknown as SupabaseTxRow[];
+  const pages = Math.ceil(first.count / DASHBOARD_TX_PAGE_SIZE);
+  for (let index = 1; index < pages; index += DASHBOARD_TX_FETCH_CONCURRENCY) {
+    const batch = await Promise.all(Array.from({ length: Math.min(DASHBOARD_TX_FETCH_CONCURRENCY, pages - index) }, (_, offset) => page(index + offset)));
+    for (const result of batch) {
+      if (result.error) return null;
+      rows.push(...(result.data ?? []) as unknown as SupabaseTxRow[]);
+    }
+  }
+  if (rows.length !== first.count || new Set(rows.map(row => row.id)).size !== first.count ||
+      rows.some(row => row.scope !== "personal" || row.category_manual !== true || row.category !== "NDF DigitPro" ||
+        !Number.isFinite(Number(row.amount)) || Number(row.amount) >= 0)) return null;
+  return mapRowsToDashboardTx(rows);
+}

@@ -50,15 +50,15 @@ html.dark :is(.workspace-picker, .hwx-workspace) {
 .hwx-brand strong { font-size:.95rem; font-weight:730; }
 .hwx-brand small { color:var(--hwx-muted); font-size:.7rem; margin-top:.2rem; }
 .hwx-wordmark { display:grid; place-items:center; height:2.45rem; width:2.45rem; flex:none; border-radius:50%; border:1px solid #d65347; background:var(--hwx-surface); color:#c4473e; font-style:italic; font-weight:800; font-size:1.3rem; padding-right:.16rem; }
-.hwx-switch, .hwx-back, .hwx-primary, .hwx-icon-btn, .hwx-import-button, .hwx-text-link {
+.hwx-switch, .hwx-back, .hwx-primary, .hwx-icon-btn, .hwx-table-button, .hwx-text-link {
   display:inline-flex; align-items:center; justify-content:center; gap:.4rem; font-size:.79rem; font-weight:685;
 }
-.hwx-switch, .hwx-back, .hwx-primary, .hwx-icon-btn, .hwx-import-button {
+.hwx-switch, .hwx-back, .hwx-primary, .hwx-icon-btn, .hwx-table-button {
   min-height:2.66rem; padding:.43rem .8rem; border-radius:999px; border:1px solid var(--hwx-line); background:var(--hwx-surface); white-space:nowrap;
 }
 .hwx-back, .hwx-primary { background:var(--hwx-coral); border-color:var(--hwx-coral); color:#241416; }
 .hwx-primary, .hwx-switch, .hwx-back { width:fit-content; }
-.hwx-switch:hover, .hwx-icon-btn:hover, .hwx-import-button:hover { border-color:var(--hwx-violet-strong); }
+.hwx-switch:hover, .hwx-icon-btn:hover, .hwx-table-button:hover { border-color:var(--hwx-violet-strong); }
 .hwx-primary:hover, .hwx-back:hover { background:#fa8d7e; }
 .hwx-nav-desktop { position:relative; display:flex; align-items:center; flex-wrap:wrap; gap:.18rem .45rem; padding:.2rem clamp(.8rem,3vw,2.4rem) .6rem; font-size:.76rem; font-weight:650; }
 .hwx-nav-desktop :is(a, summary) { display:flex; align-items:center; gap:.4rem; padding:.42rem .56rem; min-height:2.5rem; border-radius:.65rem; white-space:nowrap; }
@@ -76,7 +76,7 @@ html.dark :is(.workspace-picker, .hwx-workspace) {
 .hwx-main { display:grid; grid-template-columns:minmax(15rem, 4fr) minmax(0, 8fr); max-width:110rem; margin-inline:auto; align-items:start; gap:clamp(.8rem,2.6vw,2rem); padding:clamp(.8rem,2.5vw,1.75rem); }
 .hwx-recap { padding:clamp(.8rem,2.6vw,1.7rem); display:grid; align-content:start; min-width:0; max-width:26rem; }
 .hwx-recap-heading { display:flex; align-items:center; gap:.62rem; }
-.hwx-recap-heading small, .hwx-recap-foot small, .hwx-import small { display:block; font-size:.75rem; color:var(--hwx-muted); margin-top:.2rem; line-height:1.4; }
+.hwx-recap-heading small, .hwx-recap-foot small { display:block; font-size:.75rem; color:var(--hwx-muted); margin-top:.2rem; line-height:1.4; }
 .hwx-assistant-icon { display:grid; width:2.65rem; height:2.65rem; place-items:center; border-radius:50%; background:var(--hwx-surface); color:var(--hwx-violet-strong); }
 .hwx-recap h2 { font-size:clamp(1.45rem,3vw,2rem); font-weight:600; letter-spacing:-.03em; margin:1.35rem 0 .55rem; }
 .hwx-muted { color:var(--hwx-muted); font-size:.81rem; }
@@ -102,10 +102,6 @@ html.dark :is(.workspace-picker, .hwx-workspace) {
 .hwx-data-status > span:first-child { display:flex; align-items:center; gap:.4rem; }
 .hwx-data-status > span:first-child > span { width:.44rem; height:.44rem; background:var(--hwx-violet-strong); border-radius:50%; }
 .hwx-coverage { border-inline-start:.18rem solid var(--hwx-violet); padding-inline-start:.65rem; font-size:.8rem; color:var(--hwx-muted); margin-bottom:.75rem; }
-.hwx-import { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.55rem .85rem; padding:.6rem .75rem; margin-bottom:1rem; border-radius:.85rem; background:var(--hwx-canvas); }
-.hwx-import strong { font-size:.83rem; }
-.hwx-import-actions { display:flex; gap:.35rem; flex-wrap:wrap; }
-.hwx-import-notice { flex-basis:100%; font-size:.76rem; color:var(--hwx-muted); }
 .hwx-intro-panel { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.9rem; padding:clamp(1rem,3vw,1.7rem); border-radius:1.25rem; margin-bottom:1rem; background:var(--hwx-violet-soft); }
 .hwx-intro-panel h2 { font-size:clamp(1.3rem,2.7vw,1.9rem); font-weight:610; letter-spacing:-.037em; }
 .hwx-intro-panel p:not(.hwx-kicker) { color:var(--hwx-muted); font-size:.84rem; }

@@ -20,8 +20,7 @@ export default async function HiwayPage({ searchParams }: {
     section={getHiwaySection(single(section))}
     year={getHiwayYear(single(year))}
     latestYear={getHiwayYear(null)}
-    demoMode={dataMode !== "SUPABASE"}
-    localPreview={process.env.VERCEL_ENV === "preview" && runtimeMode === "DEMO"}
+    demoMode={process.env.VERCEL_ENV === "preview" || dataMode !== "SUPABASE"}
     masked={isDashboardDummyDataActive(store)}
   />;
 }

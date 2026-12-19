@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const HIWAY_SNAPSHOT_MAX_BYTES = 2 * 1024 * 1024;
+export const HIWAY_MODULE_MAX_ROWS = 2500;
 
 const label = z.string().trim().min(1).max(500);
 const amount = z.number().finite().max(1e10).min(-1e10);
@@ -26,7 +26,7 @@ const entry = z.object({
 });
 const moduleSchema = z.object({
   columns: z.array(z.object({ key: columnKey, label })).min(1).max(16),
-  rows: z.array(z.record(columnKey, z.union([z.string().max(500), amount, z.null()]))).max(2500),
+  rows: z.array(z.record(columnKey, z.union([z.string().max(500), amount, z.null()]))).max(HIWAY_MODULE_MAX_ROWS),
   coverage: label.optional(),
   updatedAt: timestamp.optional()
 }).superRefine(({ columns, rows }, ctx) => {
@@ -48,7 +48,7 @@ const recap = z.object({
 const breakdownItem = z.object({ label, amountEur: amount, group: label.optional() });
 const workspace = z.object({
   status: z.enum(["ready", "disconnected"]),
-  source: z.enum(["hiway-snapshot", "hiway-export", "hiway-email-cache"]).optional(),
+  source: z.literal("digitpro").optional(),
   updatedAt: timestamp.optional(),
   year: year.optional(),
   month: month.optional(),
@@ -65,28 +65,13 @@ const workspace = z.object({
   transactions: z.array(entry).max(2500).optional(),
   modules: z.partialRecord(z.enum(hiwayModuleKeys), moduleSchema).optional()
 });
-const snapshot = z.object({
-  version: z.literal(1),
-  years: z.array(workspace.extend({
-    status: z.literal("ready"), source: z.enum(["hiway-export", "hiway-snapshot"]), year, updatedAt: timestamp
-  })).min(1).max(10)
-}).superRefine(({ years }, ctx) => {
-  const ids = new Set(years.map((item) => item.year));
-  if (years.length !== ids.size || years.some((item) => {
-    const months = item.timeline?.map((row) => row.month) ?? [];
-    return new Set(months).size !== months.length || months.some((key) => !key.startsWith(String(item.year) + "-"));
-  })) ctx.addIssue({ code: "custom", message: "Invalid reporting periods" });
-});
-
-export type HiwayWorkspacePayload = z.output<typeof workspace> & { viewerKey?: string };
-export type HiwayWorkspaceSnapshot = z.output<typeof snapshot>;
-
-export function parseHiwayWorkspaceSnapshot(data: unknown): HiwayWorkspaceSnapshot | null {
-  const result = snapshot.safeParse(data);
-  return result.success ? result.data : null;
-}
+export type HiwayWorkspacePayload = z.output<typeof workspace>;
 
 export function parseHiwayWorkspacePayload(data: unknown): HiwayWorkspacePayload | null {
-  const result = workspace.extend({ viewerKey: z.uuid().optional() }).safeParse(data);
-  return result.success ? result.data : null;
+  const result = workspace.safeParse(data);
+  if (!result.success || (result.data.status === "ready" && result.data.source !== "digitpro")) return null;
+  const months = result.data.timeline?.map((row) => row.month) ?? [];
+  if (new Set(months).size !== months.length ||
+      (result.data.year != null && months.some((key) => !key.startsWith(String(result.data.year) + "-")))) return null;
+  return result.data;
 }

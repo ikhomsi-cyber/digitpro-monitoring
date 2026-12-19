@@ -4,7 +4,6 @@ import "./hiway-clone.css";
 import "./workspaces.css";
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
-import { HiwayWorkspaceSession } from "@/components/hiway/HiwayWorkspaceSession";
 import { AppLaunchOverlay } from "@/components/ui/AppLaunchOverlay";
 import { APP_APPEARANCE_BOOTSTRAP } from "@/lib/app-color-theme";
 
@@ -44,7 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       >
         <div className="app-page-background" aria-hidden />
         <AppLaunchOverlay />
-        <div className="app-shell relative z-[1] min-h-dvh min-h-[100dvh] bg-transparent"><HiwayWorkspaceSession>{children}</HiwayWorkspaceSession></div>
+        <div className="app-shell relative z-[1] min-h-dvh min-h-[100dvh] bg-transparent">{children}</div>
         <Toaster
           position="top-center"
           closeButton
