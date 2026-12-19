@@ -13,14 +13,16 @@ import { getHiwayYear, hiwayHref, HIWAY_ARCHIVE_START_YEAR, HIWAY_PORTAL_URL, ty
 
 import {
   HIWAY_SNAPSHOT_MAX_BYTES, parseHiwayWorkspacePayload, parseHiwayWorkspaceSnapshot,
-  type HiwayWorkspacePayload as Snapshot, type HiwayWorkspaceSnapshot
+  type HiwayWorkspacePayload as Snapshot
 } from "@/lib/hiway-workspace-data";
+
+import { useHiwayWorkspaceSession } from "./HiwayWorkspaceSession";
 
 type Table = NonNullable<NonNullable<Snapshot["modules"]>["factures"]>;
 type Point = NonNullable<Snapshot["timeline"]>[number];
 type RecapKey = keyof NonNullable<Snapshot["recap"]>;
 type Load = { year: number; revision: number; payload: Snapshot | null; failed: boolean };
-type LocalSnapshot = { owner: string; snapshot: HiwayWorkspaceSnapshot };
+
 
 type Destination = { key: HiwaySection; label: string; icon: LucideIcon };
 const destinations: Record<HiwaySection, Destination> = {
@@ -228,7 +230,7 @@ export function HiwayWorkspace({ section, year, latestYear, demoMode, localPrevi
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<Load | null>(null);
   const [hideAmount, setHideAmount] = useState(false);
-  const [localSnapshot, setLocalSnapshot] = useState<LocalSnapshot | null>(null);
+  const [localSnapshot, setLocalSnapshot] = useHiwayWorkspaceSession();
   const [importNotice, setImportNotice] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const active = result?.year === year && result.revision === revision ? result : null;
@@ -321,7 +323,7 @@ export function HiwayWorkspace({ section, year, latestYear, demoMode, localPrevi
         </div>
         {data?.coverage ? <p className="hwx-coverage">{data.coverage}</p> : null}
         <div className="hwx-import">
-          <div><strong>Relevé Hiway</strong><small>Consultation locale. Le fichier disparaît en quittant l’espace ou en rechargeant la page.</small></div>
+          <div><strong>Relevé Hiway</strong><small>Consultation locale. Le relevé reste disponible en changeant d’espace. Il est effacé au rechargement ou à la déconnexion.</small></div>
           {viewerKey && (!demoMode || localPreview) && !masked ? <div className="hwx-import-actions">
             <input ref={inputRef} type="file" accept=".json,application/json" hidden onChange={event => void importSnapshot(event)} />
             <button type="button" className="hwx-import-button" onClick={() => inputRef.current?.click()}><Upload size={15} aria-hidden="true" /> Ouvrir un relevé</button>
