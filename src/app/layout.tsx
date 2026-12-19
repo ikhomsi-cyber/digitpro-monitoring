@@ -1,6 +1,7 @@
 import "./globals.css";
 import "./monitoring.css";
 import "./hiway-clone.css";
+import "./workspaces.css";
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
 import { AppLaunchOverlay } from "@/components/ui/AppLaunchOverlay";
