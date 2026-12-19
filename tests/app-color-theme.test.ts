@@ -2,6 +2,7 @@ import { runInNewContext } from "node:vm";
 import { DARK_MODE_LOCAL_STORAGE_KEY } from "@/lib/dark-mode-flag";
 import { describe, expect, it } from "vitest";
 import {
+  APP_DESIGN_MODE_STORAGE_KEY, HIWAY_LIGHT_BACKGROUND, parseAppDesignMode,
   APP_APPEARANCE_BOOTSTRAP, APP_COLOR_THEMES, APP_COLOR_THEME_STORAGE_KEY, DEFAULT_APP_COLOR_THEME,
   appThemeUsesDark, appThemeBackgroundColor,
   appThemeChromeColor,
@@ -27,7 +28,7 @@ describe("app color themes", () => {
 
 it("keeps Gris nuage almost white even with a dark preference",()=>{expect(appThemeUsesDark("cloud",true)).toBe(false);expect(appThemeUsesDark("emerald",true)).toBe(true);expect(appThemeBackgroundColor("cloud",true)).toBe("#EDF0F4");expect(appThemeChromeColor("cloud",true)).toBe("#EDF0F4");});
 
-function bootAppearance(color: string | null, dark: string | null, pathname = "/dashboard") {
+function bootAppearance(color: string | null, dark: string | null, pathname = "/dashboard", design: string | null = null) {
   const toggles = new Map<string, boolean>();
   const root = {
     dataset: {} as Record<string, string>,
@@ -49,6 +50,7 @@ function bootAppearance(color: string | null, dark: string | null, pathname = "/
       localStorage: {
         getItem: (key: string) => ({
           [APP_COLOR_THEME_STORAGE_KEY]: color,
+          [APP_DESIGN_MODE_STORAGE_KEY]: design,
           [DARK_MODE_LOCAL_STORAGE_KEY]: dark,
           privacyBlur: "1"
         })[key] ?? null
@@ -80,5 +82,27 @@ describe("first paint uses the saved appearance", () => {
     expect(root.dataset.colorTheme).toBe(DEFAULT_APP_COLOR_THEME);
     expect(toggles.get("dark")).toBe(true);
     expect(bootAppearance(null, null, "/login").toggles.get("dark")).toBe(false);
+  });
+});
+
+
+describe("Hiway Clone design mode", () => {
+  it("uses the Hiway light canvas without overwriting the user's palette or dark preference", () => {
+    const { root, toggles, meta } = bootAppearance("amethyst", "1", "/dashboard", "hiway-clone");
+    expect(root.dataset.designMode).toBe("hiway-clone");
+    expect(root.dataset.colorTheme).toBe("amethyst");
+    expect(root.dataset.preferredDark).toBe("1");
+    expect(toggles.get("dark")).toBe(false);
+    expect(root.style.backgroundColor).toBe(HIWAY_LIGHT_BACKGROUND);
+    expect(meta).toBe(HIWAY_LIGHT_BACKGROUND);
+  });
+
+  it("defaults to DigitPro and restores the original preferred appearance on exit", () => {
+    expect(parseAppDesignMode("garbage")).toBe("digitpro");
+    expect(parseAppDesignMode("hiway-clone")).toBe("hiway-clone");
+    const { root, toggles } = bootAppearance("amethyst", "1", "/dashboard", "digitpro");
+    expect(root.dataset.designMode).toBe("digitpro");
+    expect(root.dataset.colorTheme).toBe("amethyst");
+    expect(toggles.get("dark")).toBe(true);
   });
 });

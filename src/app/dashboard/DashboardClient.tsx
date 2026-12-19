@@ -1088,46 +1088,51 @@ export function DashboardClient({
       <div className={clsx("w-full", dashboardSectionStack)}>
       {mountedSections.has("full") ? (
       <div
-        className={clsx(dashboardSection !== "full" && "hidden", dashboardSectionStack)}
+        className={clsx(dashboardSection !== "full" && "hidden", "dp-overview-grid")}
         aria-hidden={dashboardSection !== "full"}
       >
-          <div className="dp-financial-grid">
-            <RevolutBalanceHero stats={displayHeroStats} statsReady={heroStatsReady && (demoMode || hiwayInvoicesState.invoices !== null)} />
-            <TaxLiabilityCard
-              cashEur={displayHeroStats.soldeQontoEur}
-              vatEur={displayHeroStats.detteTvaDepuisDebutEur}
-              csg172Eur={displayHeroStats.csgComparaison172Eur}
-              statsReady={heroStatsReady && (demoMode || hiwayInvoicesState.invoices !== null)}
-              formatEuro={fmt.euroExact}
-            />
-          </div>
-          <section aria-labelledby="dp-monthly-view">
-            <div className="dp-section-heading"><p>ANALYSE</p><h2 id="dp-monthly-view">Le mois en un coup d’œil</h2></div>
-            <RevolutInsightsSection
-              transactions={transactions}
-              bncYearTotalEur={displayHeroStats.bncYearTotalEur}
-              monthKey={overviewMonthKey}
-              onMonthChange={setOverviewMonthKey}
-            />
-          </section>
-          <div className="dp-section-heading"><p>PILOTAGE</p><h2>Répartition et prévision</h2></div>
-          <div className="dp-financial-grid dp-financial-grid-equal">
-            {dashboardSection === "full" ? (
-              <OverviewRevenueAllocation monthKey={overviewMonthKey} transactions={transactions} />
-            ) : null}
-            <DashboardPremiumHero
-              stats={displayHeroStats}
-              transactions={transactions}
-              statsReady={heroStatsReady && (demoMode || hiwayInvoicesState.invoices !== null)}
-              contextMessage={heroContextMessage}
-              showContextBanner={showContextBanner}
-            />
-          </div>
-          <div className="dp-section-heading"><p>EXERCICE</p><h2>Historique professionnel</h2></div>
-          <div className="dp-financial-grid dp-financial-grid-equal">
-            <BncPaymentHistoryCard transactions={transactions} />
-            <CsgHistoryCard transactions={transactions} stats={displayHeroStats} />
-          </div>
+        <div className="dp-hiway-recap">
+          <h2 className="dp-hiway-recap-title">Récapitulatif</h2>
+            <div className="dp-financial-grid">
+              <RevolutBalanceHero stats={displayHeroStats} statsReady={heroStatsReady && (demoMode || hiwayInvoicesState.invoices !== null)} />
+              <TaxLiabilityCard
+                cashEur={displayHeroStats.soldeQontoEur}
+                vatEur={displayHeroStats.detteTvaDepuisDebutEur}
+                csg172Eur={displayHeroStats.csgComparaison172Eur}
+                statsReady={heroStatsReady && (demoMode || hiwayInvoicesState.invoices !== null)}
+                formatEuro={fmt.euroExact}
+              />
+            </div>
+        </div>
+        <div className="dp-hiway-content">
+            <section aria-labelledby="dp-monthly-view">
+              <div className="dp-section-heading"><p>ANALYSE</p><h2 id="dp-monthly-view">Le mois en un coup d’œil</h2></div>
+              <RevolutInsightsSection
+                transactions={transactions}
+                bncYearTotalEur={displayHeroStats.bncYearTotalEur}
+                monthKey={overviewMonthKey}
+                onMonthChange={setOverviewMonthKey}
+              />
+            </section>
+            <div className="dp-section-heading"><p>PILOTAGE</p><h2>Répartition et prévision</h2></div>
+            <div className="dp-financial-grid dp-financial-grid-equal">
+              {dashboardSection === "full" ? (
+                <OverviewRevenueAllocation monthKey={overviewMonthKey} transactions={transactions} />
+              ) : null}
+              <DashboardPremiumHero
+                stats={displayHeroStats}
+                transactions={transactions}
+                statsReady={heroStatsReady && (demoMode || hiwayInvoicesState.invoices !== null)}
+                contextMessage={heroContextMessage}
+                showContextBanner={showContextBanner}
+              />
+            </div>
+            <div className="dp-section-heading"><p>EXERCICE</p><h2>Historique professionnel</h2></div>
+            <div className="dp-financial-grid dp-financial-grid-equal">
+              <BncPaymentHistoryCard transactions={transactions} />
+              <CsgHistoryCard transactions={transactions} stats={displayHeroStats} />
+            </div>
+        </div>
       </div>
       ) : null}
       {mountedSections.has("activite") ? (
