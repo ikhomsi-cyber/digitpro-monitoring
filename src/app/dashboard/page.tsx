@@ -166,7 +166,7 @@ export default async function DashboardPage({
       <DashboardShellReady />
       {chatOnly ? <ChatEntry demoMode={demoMode} /> :
         investOnly ? <InvestEntry demoMode={demoMode} /> :
-        coursesOnly ? <CoursesEntry demoMode={demoMode} /> : (
+        coursesOnly ? <CoursesEntry demoMode={demoMode} ownerId={user?.id} /> : (
           <Suspense fallback={<DashboardOpeningPlaceholder />}>
             <DashboardFinancialContent
               dataMode={dataMode} demoPreferenceOn={demoPreferenceOn} supabase={supabase}
