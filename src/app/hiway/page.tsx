@@ -1,3 +1,4 @@
+import { isDarkModeUiEnabled } from "@/lib/dark-mode-flag";
 import { cookies } from "next/headers";
 import { HiwayWorkspace } from "@/components/hiway/HiwayWorkspace";
 import { getHiwaySection, getHiwayYear } from "@/lib/hiway-workspace-view";
@@ -21,6 +22,7 @@ export default async function HiwayPage({ searchParams }: {
     year={getHiwayYear(single(year))}
     latestYear={getHiwayYear(null)}
     demoMode={process.env.VERCEL_ENV === "preview" || dataMode !== "SUPABASE"}
+    showDarkModeToggle={isDarkModeUiEnabled()}
     masked={isDashboardDummyDataActive(store)}
   />;
 }

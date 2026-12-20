@@ -1,6 +1,5 @@
 import {
-  appThemeUsesDark,
-  HIWAY_LIGHT_BACKGROUND,
+  hiwayBackgroundColor,
   appThemeBackgroundColor,
   appThemeChromeColor,
   parseAppColorTheme
@@ -13,11 +12,10 @@ export function syncAppChromeTheme(dark: boolean): void {
   const appTheme = parseAppColorTheme(root.dataset.colorTheme);
   root.dataset.preferredDark = dark ? "1" : "0";
   const hiway = root.dataset.designMode === "hiway-clone";
-  dark = !hiway && appThemeUsesDark(appTheme, dark);
-  root.classList.toggle("dark",dark);
+  root.classList.toggle("dark", dark);
   root.style.colorScheme = dark ? "dark" : "light";
-  root.style.backgroundColor = hiway ? HIWAY_LIGHT_BACKGROUND : appThemeBackgroundColor(appTheme, dark);
-  const theme = hiway ? HIWAY_LIGHT_BACKGROUND : appThemeChromeColor(appTheme, dark);
+  root.style.backgroundColor = hiway ? hiwayBackgroundColor(dark) : appThemeBackgroundColor(appTheme, dark);
+  const theme = hiway ? hiwayBackgroundColor(dark) : appThemeChromeColor(appTheme, dark);
   let meta = document.querySelector('meta[name="theme-color"]');
   if (!meta) {
     meta = document.createElement("meta");
