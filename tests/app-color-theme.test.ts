@@ -2,9 +2,9 @@ import { runInNewContext } from "node:vm";
 import { DARK_MODE_LOCAL_STORAGE_KEY } from "@/lib/dark-mode-flag";
 import { describe, expect, it } from "vitest";
 import {
-  APP_DESIGN_MODE_STORAGE_KEY, HIWAY_LIGHT_BACKGROUND, parseAppDesignMode,
+  APP_DESIGN_MODE_STORAGE_KEY, HIWAY_LIGHT_BACKGROUND, HIWAY_DARK_BACKGROUND, parseAppDesignMode,
   APP_APPEARANCE_BOOTSTRAP, APP_COLOR_THEMES, APP_COLOR_THEME_STORAGE_KEY, DEFAULT_APP_COLOR_THEME,
-  appThemeUsesDark, appThemeBackgroundColor,
+  appThemeBackgroundColor,
   appThemeChromeColor,
   parseAppColorTheme
 } from "@/lib/app-color-theme";
@@ -26,7 +26,6 @@ describe("app color themes", () => {
 });
 
 
-it("keeps Gris nuage almost white even with a dark preference",()=>{expect(appThemeUsesDark("cloud",true)).toBe(false);expect(appThemeUsesDark("emerald",true)).toBe(true);expect(appThemeBackgroundColor("cloud",true)).toBe("#EDF0F4");expect(appThemeChromeColor("cloud",true)).toBe("#EDF0F4");});
 
 function bootAppearance(color: string | null, dark: string | null, pathname = "/dashboard", design: string | null = null) {
   const toggles = new Map<string, boolean>();
@@ -65,7 +64,7 @@ describe("first paint uses the saved appearance", () => {
     for (const dark of [false, true]) {
       it(`loads ${id} in ${dark ? "dark" : "light"} without a blue override`, () => {
         const { root, toggles, meta, metaCount } = bootAppearance(id, dark ? "1" : "0");
-        const effectiveDark = appThemeUsesDark(id, dark);
+        const effectiveDark = dark;
         expect(root.dataset.colorTheme).toBe(id);
         expect(root.dataset.preferredDark).toBe(dark ? "1" : "0");
         expect(toggles.get("dark")).toBe(effectiveDark);
@@ -87,11 +86,18 @@ describe("first paint uses the saved appearance", () => {
 
 
 describe("Hiway Clone design mode", () => {
-  it("uses the Hiway light canvas without overwriting the user's palette or dark preference", () => {
+  it("uses the Hiway dark canvas without overwriting the user's palette", () => {
     const { root, toggles, meta } = bootAppearance("amethyst", "1", "/dashboard", "hiway-clone");
     expect(root.dataset.designMode).toBe("hiway-clone");
     expect(root.dataset.colorTheme).toBe("amethyst");
     expect(root.dataset.preferredDark).toBe("1");
+    expect(toggles.get("dark")).toBe(true);
+    expect(root.style.backgroundColor).toBe(HIWAY_DARK_BACKGROUND);
+    expect(meta).toBe(HIWAY_DARK_BACKGROUND);
+  });
+
+  it("honors light mode on the Hiway route even with Gris nuage selected", () => {
+    const { root, toggles, meta } = bootAppearance("cloud", "0", "/hiway", "hiway-clone");
     expect(toggles.get("dark")).toBe(false);
     expect(root.style.backgroundColor).toBe(HIWAY_LIGHT_BACKGROUND);
     expect(meta).toBe(HIWAY_LIGHT_BACKGROUND);

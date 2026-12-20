@@ -1,5 +1,6 @@
 "use client";
 
+import { DarkModeToggle } from "@/components/DarkModeToggle";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -221,8 +222,8 @@ function ModuleTable({ data, title, status }: { data?: Table; title: string; sta
   </>;
 }
 
-export function HiwayWorkspace({ section, year, latestYear, demoMode, masked }: {
-  section: HiwaySection; year: number; latestYear: number; demoMode: boolean; masked: boolean;
+export function HiwayWorkspace({ section, year, latestYear, demoMode, masked, showDarkModeToggle }: {
+  section: HiwaySection; year: number; latestYear: number; demoMode: boolean; masked: boolean; showDarkModeToggle: boolean;
 }) {
   const router = useRouter();
   const [revision, setRevision] = useState(0);
@@ -263,6 +264,7 @@ export function HiwayWorkspace({ section, year, latestYear, demoMode, masked }: 
         <Link prefetch={false} href={hiwayHref("accueil", year)} className="hwx-brand"><span className="hwx-wordmark" aria-hidden="true">h.</span><span><strong>Espace Hiway</strong><small>Dans DigitPro</small></span></Link>
         <div className="hwx-head-actions">
           <div className="hwx-menu-wrap">
+            {showDarkModeToggle ? <DarkModeToggle className="hwx-icon-btn" /> : null}
             <Link href="/espaces" prefetch={false} className="hwx-switch" title="Changer d’espace"><ArrowLeftRight size={17} aria-hidden="true" /><span>Changer d’espace</span></Link>
             <Link href="/dashboard" prefetch={false} className="hwx-back">DigitPro <ArrowRight size={15} aria-hidden="true" /></Link>
           </div>
