@@ -24,7 +24,7 @@ beforeEach(() => {
   mocks.transactions.mockResolvedValue({ transactions: [], errorMessage: null });
   mocks.invoices.mockResolvedValue([]);
   mocks.calendar.mockResolvedValue({ data: [{ work_date: "2026-10-01" }], count: 1, error: null });
-  mocks.overview.mockReturnValue({ version: 1 });
+  mocks.overview.mockReturnValue({ version: 1, activityMonths: [], widget: { workedDays: 0, totalWorkdays: 0 } });
 });
 
 it("starts the calendar without waiting for transaction history", async () => {
