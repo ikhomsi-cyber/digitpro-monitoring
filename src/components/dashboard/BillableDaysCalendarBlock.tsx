@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { selectedWorkdayFraction, setWorkdayFraction, workdayDate, workdayFraction } from "@/lib/workday-fraction";
+import { cycleWorkdayFraction, selectedWorkdayFraction, setWorkdayFraction, workdayDate, workdayFraction } from "@/lib/workday-fraction";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { clsx } from "clsx";
 import { dashboardSectionStack } from "@/lib/dashboard-surfaces";
@@ -42,7 +42,7 @@ import {
 /** En-têtes courts (2 lettres), calendrier compact. */
 const WEEKDAYS_SHORT = ["Lu", "Ma", "Me", "Je", "Ve", "Sa", "Di"] as const;
 
-type CalendarPaintMode = "billable" | "half" | "commute" | "vacation";
+type CalendarPaintMode = "billable" | "commute" | "vacation";
 
 function monthMatrix(year: number, month0: number): CalendarMonthCell[] {
   const first = new Date(year, month0, 1);
@@ -279,6 +279,7 @@ export function BillableDaysCalendarBlock({
     moved: boolean;
     startIso: string;
   }>({ active: false, mode: "add", moved: false, startIso: "" });
+  const suppressClickRef = useRef(false);
   const [focusedIso, setFocusedIso] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [paintMode, setPaintMode] = useState<CalendarPaintMode>("billable");
@@ -303,11 +304,7 @@ export function BillableDaysCalendarBlock({
           return next;
         });
       } else {
-        setSelected((prev) => {
-          const next = new Set(prev);
-          const desired = paintMode === "half" ? 0.5 : 1;
-          return setWorkdayFraction(next, iso, selectedWorkdayFraction(prev, iso) === desired ? 0 : desired);
-        });
+        setSelected((prev) => cycleWorkdayFraction(prev, iso));
         setVacationDays((prev) => {
           if (!prev.has(iso)) return prev;
           const next = new Set(prev);
@@ -343,7 +340,7 @@ export function BillableDaysCalendarBlock({
       } else {
         setSelected((prev) => {
           const next = new Set(prev);
-          return setWorkdayFraction(next, iso, mode === "remove" ? 0 : paintMode === "half" ? 0.5 : 1);
+          return setWorkdayFraction(next, iso, mode === "remove" ? 0 : selectedWorkdayFraction(prev, iso) || 1);
         });
         if (mode === "add") {
           setVacationDays((prev) => {
@@ -375,41 +372,44 @@ export function BillableDaysCalendarBlock({
   const handleDayPointerDown = useCallback(
     (iso: string, event: React.PointerEvent<HTMLButtonElement>) => {
       if (event.button !== 0) return;
-      event.preventDefault();
+      suppressClickRef.current = false;
+      setFocusedIso(iso);
+      // Touch/pen use native click so taps cycle once and scrolling cannot select a day.
+      if (event.pointerType !== "mouse") return;
       const active = paintMode === "vacation"
         ? vacationDays.has(iso)
         : paintMode === "commute"
           ? commuteDays.has(iso)
-          : selectedWorkdayFraction(selected, iso) === (paintMode === "half" ? 0.5 : 1);
+          : selectedWorkdayFraction(selected, iso) > 0;
       const mode = active ? "remove" : "add";
       dragRef.current = { active: true, mode, moved: false, startIso: iso };
       setIsDragging(true);
-      setFocusedIso(iso);
-      event.currentTarget.setPointerCapture(event.pointerId);
     },
     [commuteDays, paintMode, selected, vacationDays]
   );
 
   const handleDayPointerEnter = useCallback(
     (iso: string) => {
-      if (!dragRef.current.active) return;
-      dragRef.current.moved = true;
-      applyDayPaint(iso, dragRef.current.mode);
+      const drag = dragRef.current;
+      if (!drag.active || (!drag.moved && iso === drag.startIso)) return;
+      if (!drag.moved) {
+        applyDayPaint(drag.startIso, drag.mode);
+        drag.moved = true;
+      }
+      suppressClickRef.current = true;
+      applyDayPaint(iso, drag.mode);
       setFocusedIso(iso);
     },
     [applyDayPaint]
   );
 
   const endDrag = useCallback(
-    (iso?: string) => {
+    () => {
       if (!dragRef.current.active) return;
-      if (!dragRef.current.moved && (iso ?? dragRef.current.startIso)) {
-        toggleDay(iso ?? dragRef.current.startIso);
-      }
       dragRef.current = { active: false, mode: "add", moved: false, startIso: "" };
       setIsDragging(false);
     },
-    [toggleDay]
+    []
   );
 
   const clearMonth = useCallback(() => {
@@ -536,9 +536,10 @@ export function BillableDaysCalendarBlock({
           setFocusedIso(moveFocusIsoInMonth(focusedIso, "ArrowDown", viewYear, viewMonth0));
           return;
         }
-        if (event.key === " " || event.key === "Enter") {
+        if ((event.key === " " || event.key === "Enter") &&
+            (event.target === calendarRef.current || (event.target instanceof HTMLElement && event.target.dataset.calendarDay))) {
           event.preventDefault();
-          toggleDay(focusedIso);
+          if (!event.repeat) toggleDay(focusedIso);
           return;
         }
       }
@@ -741,8 +742,7 @@ export function BillableDaysCalendarBlock({
                 <div className="inline-flex rounded-full border border-ink-200/70 bg-ink-50/80 p-0.5 dark:border-white/[0.1] dark:bg-white/[0.05]">
                   {(
                     [
-                      { id: "billable" as const, label: "Journée" },
-                      { id: "half" as const, label: "½ journée" },
+                      { id: "billable" as const, label: "Travail" },
                       { id: "commute" as const, label: "Voiture" },
                       { id: "vacation" as const, label: "Vacances" }
                     ] as const
@@ -769,6 +769,11 @@ export function BillableDaysCalendarBlock({
                 </div>
               </div>
 
+              {paintMode === "billable" ? (
+                <p className="mb-2 text-center text-[10px] leading-relaxed text-ink-500 dark:text-white/60">
+                  1 clic : journée · 2 : ½ journée · 3 : vide
+                </p>
+              ) : null}
               {paintMode === "commute" ? (
                 <div className="mb-3 rounded-2xl border border-violet-200/70 bg-violet-50/80 p-3 text-sm dark:border-violet-400/20 dark:bg-violet-500/[0.08]">
                   <div className="flex items-center justify-between gap-3">
@@ -865,7 +870,8 @@ export function BillableDaysCalendarBlock({
                     <button
                       key={iso}
                       type="button"
-                      aria-pressed={paintMode === "vacation" ? isPersonalVacation : paintMode === "commute" ? byCar : fraction === (paintMode === "half" ? 0.5 : 1)}
+                      data-calendar-day={iso}
+                      aria-pressed={paintMode === "vacation" ? isPersonalVacation : paintMode === "commute" ? byCar : isHalf ? "mixed" : on}
                       title={dayTitle}
                       tabIndex={isFocused ? 0 : -1}
                       aria-label={`${iso}${ariaExtra ? `, ${ariaExtra}` : ""}${
@@ -873,11 +879,15 @@ export function BillableDaysCalendarBlock({
                       }${isToday ? ", aujourd’hui" : ""}${isFocused ? ", focus clavier" : ""}`}
                       onPointerDown={(event) => handleDayPointerDown(iso, event)}
                       onPointerEnter={() => handleDayPointerEnter(iso)}
-                      onPointerUp={() => endDrag(iso)}
+                      onClick={(event) => {
+                        // A drag paints the range, without advancing the final day's cycle.
+                        if (event.detail !== 0 && suppressClickRef.current) return;
+                        toggleDay(iso);
+                      }}
                       onFocus={() => setFocusedIso(iso)}
                       style={heat > 0 ? { boxShadow: `inset 0 0 0 999px rgba(16,185,129,${heat * 0.12})` } : undefined}
                       className={clsx(
-                        "relative flex h-8 w-8 items-center justify-center rounded-xl text-[11px] font-semibold tabular-nums transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-[#0a0a0a]",
+                        "relative flex h-8 w-8 touch-manipulation items-center justify-center rounded-xl text-[11px] font-semibold tabular-nums transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-[#0a0a0a]",
                         isFocused && "z-[2] ring-2 ring-emerald-300/80 ring-offset-1 dark:ring-emerald-400/70",
                         isDragging && "cursor-crosshair",
                         byCar && "ring-2 ring-violet-400/80 ring-offset-1 dark:ring-violet-400/70 dark:ring-offset-[#0a0a0a]",

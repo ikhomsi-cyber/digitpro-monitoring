@@ -15,6 +15,11 @@ export function setWorkdayFraction(selected: Set<string>, date: string, fraction
   if (fraction) selected.add(workdayKey(date, fraction));
   return selected;
 }
+/** One activation per date: empty → full → half → empty. */
+export function cycleWorkdayFraction(selected: ReadonlySet<string>, date: string): Set<string> {
+  const current = selectedWorkdayFraction(selected, date);
+  return setWorkdayFraction(new Set(selected), date, current === 0 ? 1 : current === 1 ? 0.5 : 0);
+}
 export function sumWorkdayFractions(keys: Iterable<string>): number {
   return Array.from(keys).reduce((sum, key) => sum + workdayFraction(key), 0);
 }
