@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { selectedWorkdayFraction, setWorkdayFraction, workdayDate, workdayFraction } from "@/lib/workday-fraction";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { clsx } from "clsx";
 import { dashboardSectionStack } from "@/lib/dashboard-surfaces";
@@ -41,7 +42,7 @@ import {
 /** En-têtes courts (2 lettres), calendrier compact. */
 const WEEKDAYS_SHORT = ["Lu", "Ma", "Me", "Je", "Ve", "Sa", "Di"] as const;
 
-type CalendarPaintMode = "billable" | "commute" | "vacation";
+type CalendarPaintMode = "billable" | "half" | "commute" | "vacation";
 
 function monthMatrix(year: number, month0: number): CalendarMonthCell[] {
   const first = new Date(year, month0, 1);
@@ -107,11 +108,11 @@ export function BillableDaysCalendarBlock({
     for (const iso of selected) {
       if (!iso.startsWith(prefix)) continue;
       if (isPast) {
-        countedDays++;
+        countedDays += workdayFraction(iso);
       } else if (isCurrent) {
-        if (iso <= todayIso) countedDays++;
+        if (workdayDate(iso) <= todayIso) countedDays += workdayFraction(iso);
       } else {
-        countedDays++;
+        countedDays += workdayFraction(iso);
       }
     }
 
@@ -292,10 +293,7 @@ export function BillableDaysCalendarBlock({
           return next;
         });
         setSelected((prev) => {
-          if (!prev.has(iso)) return prev;
-          const next = new Set(prev);
-          next.delete(iso);
-          return next;
+          return setWorkdayFraction(new Set(prev), iso, 0);
         });
       } else if (paintMode === "commute") {
         setCommuteDays((prev) => {
@@ -307,9 +305,8 @@ export function BillableDaysCalendarBlock({
       } else {
         setSelected((prev) => {
           const next = new Set(prev);
-          if (next.has(iso)) next.delete(iso);
-          else next.add(iso);
-          return next;
+          const desired = paintMode === "half" ? 0.5 : 1;
+          return setWorkdayFraction(next, iso, selectedWorkdayFraction(prev, iso) === desired ? 0 : desired);
         });
         setVacationDays((prev) => {
           if (!prev.has(iso)) return prev;
@@ -333,10 +330,7 @@ export function BillableDaysCalendarBlock({
         });
         if (mode === "add") {
           setSelected((prev) => {
-            if (!prev.has(iso)) return prev;
-            const next = new Set(prev);
-            next.delete(iso);
-            return next;
+            return setWorkdayFraction(new Set(prev), iso, 0);
           });
         }
       } else if (paintMode === "commute") {
@@ -349,9 +343,7 @@ export function BillableDaysCalendarBlock({
       } else {
         setSelected((prev) => {
           const next = new Set(prev);
-          if (mode === "add") next.add(iso);
-          else next.delete(iso);
-          return next;
+          return setWorkdayFraction(next, iso, mode === "remove" ? 0 : paintMode === "half" ? 0.5 : 1);
         });
         if (mode === "add") {
           setVacationDays((prev) => {
@@ -370,7 +362,7 @@ export function BillableDaysCalendarBlock({
     const billableIsos = listBillableIsosInMonth(viewYear, viewMonth0, publicHolidays);
     setSelected((prev) => {
       const next = new Set(prev);
-      for (const iso of billableIsos) next.add(iso);
+      for (const iso of billableIsos) if (!selectedWorkdayFraction(next, iso)) setWorkdayFraction(next, iso, 1);
       return next;
     });
     setVacationDays((prev) => {
@@ -388,7 +380,7 @@ export function BillableDaysCalendarBlock({
         ? vacationDays.has(iso)
         : paintMode === "commute"
           ? commuteDays.has(iso)
-          : selected.has(iso);
+          : selectedWorkdayFraction(selected, iso) === (paintMode === "half" ? 0.5 : 1);
       const mode = active ? "remove" : "add";
       dragRef.current = { active: true, mode, moved: false, startIso: iso };
       setIsDragging(true);
@@ -749,7 +741,8 @@ export function BillableDaysCalendarBlock({
                 <div className="inline-flex rounded-full border border-ink-200/70 bg-ink-50/80 p-0.5 dark:border-white/[0.1] dark:bg-white/[0.05]">
                   {(
                     [
-                      { id: "billable" as const, label: "Facturé" },
+                      { id: "billable" as const, label: "Journée" },
+                      { id: "half" as const, label: "½ journée" },
                       { id: "commute" as const, label: "Voiture" },
                       { id: "vacation" as const, label: "Vacances" }
                     ] as const
@@ -760,7 +753,7 @@ export function BillableDaysCalendarBlock({
                       aria-pressed={paintMode === item.id}
                       onClick={() => setPaintMode(item.id)}
                       className={clsx(
-                        "rounded-full px-2.5 py-1 text-[10px] font-semibold transition",
+                        "rounded-full px-2 py-1 text-[10px] whitespace-nowrap font-semibold transition",
                         paintMode === item.id
                           ? item.id === "vacation"
                             ? "bg-sky-500 text-white shadow-sm dark:bg-sky-500/90"
@@ -824,7 +817,9 @@ export function BillableDaysCalendarBlock({
                     return <div key={`e-${i}`} className="h-8 w-8" aria-hidden />;
                   }
                   const iso = toBillableIso(viewYear, viewMonth0, cell.day);
-                  const on = selected.has(iso);
+                  const fraction = selectedWorkdayFraction(selected, iso);
+                  const on = fraction > 0;
+                  const isHalf = fraction === 0.5;
                   const byCar = commuteDays.has(iso);
                   const isPersonalVacation = vacationDays.has(iso);
                   const isToday = iso === todayIsoLive;
@@ -870,11 +865,11 @@ export function BillableDaysCalendarBlock({
                     <button
                       key={iso}
                       type="button"
-                      aria-pressed={paintMode === "vacation" ? isPersonalVacation : paintMode === "commute" ? byCar : on}
+                      aria-pressed={paintMode === "vacation" ? isPersonalVacation : paintMode === "commute" ? byCar : fraction === (paintMode === "half" ? 0.5 : 1)}
                       title={dayTitle}
                       tabIndex={isFocused ? 0 : -1}
                       aria-label={`${iso}${ariaExtra ? `, ${ariaExtra}` : ""}${
-                        isPersonalVacation ? ", vacances" : on ? ", facturé" : ""}${byCar ? ", voiture" : ""
+                        isPersonalVacation ? ", vacances" : on ? isHalf ? ", demi-journée facturée" : ", journée facturée" : ""}${byCar ? ", voiture" : ""
                       }${isToday ? ", aujourd’hui" : ""}${isFocused ? ", focus clavier" : ""}`}
                       onPointerDown={(event) => handleDayPointerDown(iso, event)}
                       onPointerEnter={() => handleDayPointerEnter(iso)}
@@ -894,7 +889,7 @@ export function BillableDaysCalendarBlock({
                             )
                           : on
                           ? clsx(
-                              "bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-[0_0_16px_rgba(16,185,129,0.35)] dark:from-emerald-500 dark:to-emerald-700",
+                              isHalf ? "bg-emerald-100 text-emerald-900 ring-1 ring-emerald-500 dark:bg-emerald-900/65 dark:text-emerald-100" : "bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-[0_0_16px_rgba(16,185,129,0.35)] dark:from-emerald-500 dark:to-emerald-700",
                               isToday &&
                                 "ring-2 ring-brand-400 ring-offset-2 ring-offset-white/90 dark:ring-brand-300 dark:ring-offset-emerald-900/80",
                               isHoliday &&
@@ -929,6 +924,7 @@ export function BillableDaysCalendarBlock({
                       )}
                     >
                       {cell.day}
+                      {isHalf ? <span className="pointer-events-none absolute bottom-0 right-0.5 text-[8px] leading-none font-bold" aria-hidden>½</span> : null}
                       {byCar ? <span className="pointer-events-none absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-violet-200 shadow-[0_0_5px_rgba(139,92,246,0.9)]" aria-hidden /> : null}
                       {isToday ? (
                         <span
@@ -978,8 +974,9 @@ export function BillableDaysCalendarBlock({
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="h-2 w-2 rounded bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.45)]" aria-hidden />
-                Facturé
+                Journée
               </span>
+              <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded bg-emerald-100 ring-1 ring-emerald-500 dark:bg-emerald-900/65" aria-hidden />½ journée</span>
               <span className="inline-flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full bg-violet-400 shadow-[0_0_8px_rgba(139,92,246,0.55)]" aria-hidden />
                 Voiture

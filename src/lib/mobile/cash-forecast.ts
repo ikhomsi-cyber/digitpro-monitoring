@@ -1,3 +1,4 @@
+import { sumWorkdayFractions } from "../workday-fraction";
 import type { DashboardTx } from "@/lib/dashboard-metrics";
 import type { HiwayInvoice } from "@/lib/gmail/hiway-invoice-parser";
 import { outstandingHiwayInvoices, sumHiwayInvoiceHtForMonth } from "@/lib/hiway-invoice-aggregate";
@@ -36,7 +37,7 @@ export function mobileCashForecast(input: {
     const key = `${year}-${String(m + 1).padStart(2, "0")}`;
     const due = Date.UTC(year, m + 1, 1) + 30 * dayMs;
     if (due > end) continue;
-    const count = new Set(input.days.filter(day => day.startsWith(key + "-"))).size;
+    const count = sumWorkdayFractions(new Set(input.days.filter(day => day.startsWith(key + "-"))));
     const plannedHt = count * resolveBillableTjmForMonth(input.rates, key, input.tjm);
     const amountTtcEur = round(Math.max(0, plannedHt - sumHiwayInvoiceHtForMonth(input.invoices?.filter(i => i.date <= today), key)) * 1.2);
     if (amountTtcEur > 0) receiptSchedule.push({ date: new Date(due).toISOString().slice(0, 10), amountTtcEur, source: "calendar" });

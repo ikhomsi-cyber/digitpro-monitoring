@@ -1,3 +1,4 @@
+import { workdayDate, workdayFraction, workdayKey, selectedWorkdayFraction, sumWorkdayFractions } from "./workday-fraction";
 import { importDedupePayload } from "./import-dedupe-payload";
 import { bankinSubcategoryLabel } from "./bankin/categorize";
 import { deriveExpenseBucket } from "./derived-expense-bucket";
@@ -134,8 +135,9 @@ export function buildYearRevenueCapacityDaySet(
   const holidays = getFrenchPublicHolidaysForYear(year);
   const capacity = new Set<string>();
   for (const iso of iterLocalIsosInCalendarYear(year)) {
-    if (calendarSelected.has(iso)) {
-      capacity.add(iso);
+    const selected = selectedWorkdayFraction(calendarSelected, iso);
+    if (selected) {
+      capacity.add(workdayKey(iso, selected));
       continue;
     }
     if (!isWeekendLocalIso(iso) && !holidays.has(iso)) {
@@ -148,7 +150,7 @@ export function buildYearRevenueCapacityDaySet(
 function countCapacityDaysNotAfter(capacity: ReadonlySet<string>, lastIsoInclusive: string): number {
   let n = 0;
   for (const iso of capacity) {
-    if (iso <= lastIsoInclusive) n++;
+    if (workdayDate(iso) <= lastIsoInclusive) n += workdayFraction(iso);
   }
   return n;
 }
@@ -219,7 +221,7 @@ export function computeRevenueYearToDateProjection(
       options.billableWorkDayIsos.filter((iso) => iso.startsWith(yearPrefix))
     );
     const capacitySet = buildYearRevenueCapacityDaySet(calendarYear, selectedInYear);
-    capacityDaysTotal = capacitySet.size;
+    capacityDaysTotal = sumWorkdayFractions(capacitySet);
     capacityDaysElapsed = countCapacityDaysNotAfter(capacitySet, todayIso);
     if (capacityDaysTotal > 0) {
       projectionBasis = "workdays";

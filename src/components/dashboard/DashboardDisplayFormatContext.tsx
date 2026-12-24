@@ -87,6 +87,7 @@ export function useDashboardDisplayFormat() {
         formatEurChartAxis(dummy ? maskMoneyAmount(value) : value),
       /** Entiers positifs (jours cochés, « 12 mois », etc.). */
       int: (n: number) => (dummy ? maskPositiveInt(n) : Math.round(n)),
+      days: (n: number) => dummy ? String(maskPositiveInt(n)) : n.toLocaleString("fr-FR", { maximumFractionDigits: 1 }),
       /** Pourcentage 0–100 déjà arrondi pour affichage (ex. part d’une jauge). */
       percent0to100: (p: number) => (dummy ? maskPercent0to100(p) : Math.round(p))
     }),

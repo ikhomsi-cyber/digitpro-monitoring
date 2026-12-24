@@ -244,15 +244,18 @@ export type Database = {
           id: string;
           user_id: string;
           work_date: string;
+          day_fraction: number;
           created_at: string;
         };
         Insert: {
           id?: string;
           user_id?: string;
           work_date: string;
+          day_fraction?: number;
         };
         Update: Partial<{
           work_date: string;
+          day_fraction: number;
         }>;
         Relationships: [];
       };
@@ -315,6 +318,7 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      replace_workday_selection: { Args: { p_days: Json; p_tjm_ht: number }; Returns: undefined };
       integration_job_acquire: { Args: { p_user_id: string; p_integration: string; p_lease: string }; Returns: boolean };
       integration_job_release: { Args: { p_user_id: string; p_integration: string; p_lease: string }; Returns: undefined };
       agent_authorize: { Args: { p_hash: string; p_request_id: string }; Returns: Json };

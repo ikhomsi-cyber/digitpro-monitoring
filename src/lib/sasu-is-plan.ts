@@ -1,3 +1,4 @@
+import { workdayDate, workdayFraction, sumWorkdayFractions, isWorkdayKey } from "./workday-fraction";
 import { resolveBillableTjmForMonth, type BillableRatePeriod } from "./billable-client-days";
 import { annualMileageAllowanceEur, commuteRoundTripKm } from "./pluxee-commute-indemnity";
 
@@ -58,8 +59,9 @@ export function computeIsPlan(input: Inputs) {
   const { settings: s, today, includePlanned } = input;
   const included = (iso: string) => iso.startsWith(`${SASU_IS_YEAR}-`) && (includePlanned || iso <= today);
   const holidays = getFrenchPublicHolidaysForYear(SASU_IS_YEAR);
-  const rows = [...new Set(input.dates)].sort().filter(iso => {
-    if (!included(iso) || !/^\d{4}-\d{2}-\d{2}$/.test(iso) || holidays.has(iso)) return false;
+  const rows = [...new Set(input.dates)].sort().filter(key => {
+    const iso = workdayDate(key);
+    if (!included(iso) || !isWorkdayKey(key) || holidays.has(iso)) return false;
     const date = new Date(`${iso}T12:00:00Z`);
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso
       && date.getUTCDay() > 0 && date.getUTCDay() < 6;
@@ -97,19 +99,21 @@ export function computeIsPlan(input: Inputs) {
   let revenue = 0;
   let coverageDate: string | null = null;
   let fixedCoverageDate: string | null = null;
-  const days = rows.map(date => {
-    const rate = cents(resolveBillableTjmForMonth(input.ratePeriods, date.slice(0, 7), input.fallbackTjm));
+  const days = rows.map(key => {
+    const date = workdayDate(key);
+    const fraction = workdayFraction(key);
+    const rate = Math.round(fraction * cents(resolveBillableTjmForMonth(input.ratePeriods, date.slice(0, 7), input.fallbackTjm)));
     revenue += rate;
     if (revenue >= fixed && fixed > 0 && fixedCoverageDate === null) fixedCoverageDate = date;
     if (revenue >= operatingTarget && operatingTarget > 0 && coverageDate === null) coverageDate = date;
-    return { date, planned: date > today, rate: eur(rate), revenue: eur(revenue), ...simulate(revenue) };
+    return { date, fraction, planned: date > today, rate: eur(rate), revenue: eur(revenue), ...simulate(revenue) };
   });
   const result = simulate(revenue);
   const remaining = Math.max(0, operatingTarget - revenue);
   const nextRate = resolveBillableTjmForMonth(input.ratePeriods,
     today.startsWith(`${SASU_IS_YEAR}-`) ? today.slice(0, 7) : `${SASU_IS_YEAR}-01`, input.fallbackTjm);
   return {
-    days, revenue: eur(revenue), fixed: eur(fixed), expenses: eur(ndf + ik), ...result,
+    days, workedDays: sumWorkdayFractions(rows), revenue: eur(revenue), fixed: eur(fixed), expenses: eur(ndf + ik), ...result,
     fixedItems: fixedItems.map(item => ({ ...item, amount: eur(item.amount) })),
     ndf: eur(ndf), ik: eur(ik), observedNdf: eur(observedNdf), observedIk: eur(observedIk),
     fixedCoverageDate, coverageDate, remaining: eur(remaining),

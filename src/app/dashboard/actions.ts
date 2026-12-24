@@ -1,5 +1,6 @@
 "use server";
 
+import { isWorkdayKey, workdayDate, workdayFraction } from "@/lib/workday-fraction";
 import { mapPowensRowsToImportTx, loadBankinReferenceData, applyBankinReferenceToPowensRows } from "@/lib/powens/import-reference";
 import { importTransactionsWithClient, syncMonthlyMetricsFromDb } from "@/lib/import-transactions";
 import { revalidatePath } from "next/cache";
@@ -869,51 +870,18 @@ export async function replaceBillableWorkDays(isoDates: string[], tjmHt: number)
   }
 
   for (const s of isoDates) {
-    if (typeof s !== "string" || !isValidIsoCalendarDate(s)) {
+    if (typeof s !== "string" || !isWorkdayKey(s) || !isValidIsoCalendarDate(workdayDate(s))) {
       throw new Error(`Date invalide : ${String(s)}`);
     }
   }
 
-  const unique = [...new Set(isoDates)];
-
-  const { error: delErr } = await supabase.from("billable_work_days").delete().eq("user_id", user.id);
-  if (delErr) {
-    const msg = delErr.message ?? "";
-    if (/billable_work_days|does not exist|schema cache|42P01/i.test(msg)) {
-      throw new Error(
-        "Table « billable_work_days » introuvable : exécutez la migration Supabase (fichier 20260511120000_billable_work_days.sql)."
-      );
-    }
-    throw new Error(msg);
-  }
-
-  if (unique.length > 0) {
-    const { error: insErr } = await supabase.from("billable_work_days").insert(
-      unique.map((work_date) => ({
-        user_id: user.id,
-        work_date
-      }))
-    );
-    if (insErr) throw new Error(insErr.message);
-  }
-
-  const { error: upsertErr } = await supabase.from("user_billable_settings").upsert(
-    {
-      user_id: user.id,
-      tjm_ht: Math.round(tjmHt * 100) / 100
-    },
-    { onConflict: "user_id" }
-  );
-  if (upsertErr) {
-    const msg = upsertErr.message ?? "";
-    if (/user_billable_settings|does not exist|schema cache|42P01/i.test(msg)) {
-      throw new Error(
-        "Table « user_billable_settings » introuvable : exécutez la migration Supabase (20260511120000_billable_work_days.sql)."
-      );
-    }
-    throw new Error(msg);
-  }
-
+  const days = new Map(isoDates.map(key => [workdayDate(key), workdayFraction(key)]));
+  if (days.size !== new Set(isoDates).size) throw new Error("Une seule durée par date");
+  const { error } = await supabase.rpc("replace_workday_selection", {
+    p_days: [...days].map(([work_date, day_fraction]) => ({ work_date, day_fraction })),
+    p_tjm_ht: Math.round(tjmHt * 100) / 100
+  });
+  if (error) throw new Error(error.message);
   revalidatePath("/dashboard");
 }
 

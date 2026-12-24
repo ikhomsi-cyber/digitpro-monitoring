@@ -1,3 +1,4 @@
+import { workdayKey } from "@/lib/workday-fraction";
 import "server-only";
 
 import { computeDashboardHeroStats, type DashboardHeroStats } from "@/lib/dashboard-hero-stats";
@@ -54,7 +55,7 @@ export async function loadBillableActivitySettings(client: SupabaseServerClient,
   const [daysRes, vacationRes, commuteRes, mileageRes, setRes, ratesRes] = await Promise.all([
     client
       .from("billable_work_days")
-      .select("work_date")
+      .select("work_date,day_fraction")
       .eq("user_id", userId)
       .order("work_date", { ascending: true }),
     client
@@ -77,7 +78,7 @@ export async function loadBillableActivitySettings(client: SupabaseServerClient,
   ]);
 
   const initialBillableWorkDays = !daysRes.error && daysRes.data
-    ? daysRes.data.map((r) => String((r as { work_date: string }).work_date).slice(0, 10))
+    ? daysRes.data.map((r) => workdayKey(r.work_date, r.day_fraction))
     : [];
 
   const initialBillableVacationDays =

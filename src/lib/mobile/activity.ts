@@ -1,3 +1,4 @@
+import { workdayDate, selectedWorkdayFraction } from "../workday-fraction";
 import { computeActivityBillingPaceProjection } from "@/lib/activity-billing-pace-projection";
 import { computeActivityProductivitySummary } from "@/lib/activity-productivity";
 import { computeActivityTjmPerformance } from "@/lib/activity-tjm-performance";
@@ -49,7 +50,7 @@ export function buildMobileActivityMonth(
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   // Future checked dates are planning, never work already completed.
   // Keep the full selection for the calendar and forecast denominator.
-  const completedDays = new Set(activity.workDays.filter(iso => iso <= today));
+  const completedDays = new Set(activity.workDays.filter(iso => workdayDate(iso) <= today));
   const gauge = computeAgendaBillableGauge(workDays, year, month0, now);
   const completedGauge = computeAgendaBillableGauge(completedDays, year, month0, now);
   gauge.countedBillable = completedGauge.countedBillable;
@@ -69,7 +70,8 @@ export function buildMobileActivityMonth(
       day: Number(iso.slice(8, 10)),
       weekday: new Date(year, month0, Number(iso.slice(8, 10))).getDay(),
       billable: isBillableWorkdayIso(iso, holidays),
-      worked: workDays.has(iso),
+      worked: selectedWorkdayFraction(workDays, iso) > 0,
+      workFraction: selectedWorkdayFraction(workDays, iso),
       vacation: vacationDays.has(iso),
       commute: commuteDays.has(iso),
       holiday: holidays.get(iso) ?? null,

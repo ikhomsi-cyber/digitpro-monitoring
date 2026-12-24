@@ -33,7 +33,7 @@ export function ActivityOverviewPremium({
   const fmt = useDashboardDisplayFormat();
 
   const billedDays = workdayGauge.countedBillable;
-  const totalDays = Math.max(workdayGauge.totalBillableMonth, 1);
+  const totalDays = workdayGauge.totalBillableMonth;
 
   return (
     <>
@@ -46,7 +46,7 @@ export function ActivityOverviewPremium({
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/50 bg-emerald-500/10 px-4 py-2 text-sm font-medium text-emerald-700 dark:border-emerald-400/20 dark:text-emerald-300">
             <span className="text-ink-600 dark:text-white/60">Jours facturés</span>
             <span className="tabular-nums">
-              {fmt.int(billedDays)} / {fmt.int(totalDays)} j.
+              {fmt.days(billedDays)} / {fmt.days(totalDays)} j.
             </span>
           </span>
         </div>

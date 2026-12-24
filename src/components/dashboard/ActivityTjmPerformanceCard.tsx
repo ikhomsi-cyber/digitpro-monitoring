@@ -128,7 +128,7 @@ export function ActivityTjmPerformanceCard({
         <TjmMetricCard
           label="Meilleur mois"
           value={fmt.euro(performance.bestMonth.tjmHt)}
-          sublabel={`${performance.bestMonth.monthLabel} · ${fmt.int(performance.bestMonth.workedDays)} j.`}
+          sublabel={`${performance.bestMonth.monthLabel} · ${fmt.days(performance.bestMonth.workedDays)} j.`}
           trend={performance.trends.best}
           icon={ArrowUpRight}
           tone="emerald"
@@ -136,7 +136,7 @@ export function ActivityTjmPerformanceCard({
         <TjmMetricCard
           label="Pire mois"
           value={fmt.euro(performance.worstMonth.tjmHt)}
-          sublabel={`${performance.worstMonth.monthLabel} · ${fmt.int(performance.worstMonth.workedDays)} j.`}
+          sublabel={`${performance.worstMonth.monthLabel} · ${fmt.days(performance.worstMonth.workedDays)} j.`}
           trend={performance.trends.worst}
           icon={ArrowDownRight}
           tone="rose"

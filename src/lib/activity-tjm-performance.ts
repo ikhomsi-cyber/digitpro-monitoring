@@ -1,3 +1,4 @@
+import { workdayFraction } from "./workday-fraction";
 import {
   resolveBillableTjmForClientMonth,
   type BillableRatePeriod
@@ -43,7 +44,7 @@ function countWorkedDaysInMonth(
   const prefix = `${year}-${String(month0 + 1).padStart(2, "0")}-`;
   let n = 0;
   for (const iso of selected) {
-    if (iso.startsWith(prefix)) n++;
+    if (iso.startsWith(prefix)) n += workdayFraction(iso);
   }
   return n;
 }
