@@ -1,3 +1,5 @@
+import { legacyActivityMonth } from "@/lib/mobile/legacy-workday-format";
+import { workdayKey } from "@/lib/workday-fraction";
 import { z } from "zod";
 import { mobileAuth, mobileFailure, mobileJSON, MobileError } from "@/lib/mobile/auth";
 import { buildMobileActivityMonth } from "@/lib/mobile/activity";
@@ -21,7 +23,7 @@ export async function GET(request: Request) {
     const yearStart = `${year}-01-01`;
     const yearEnd = `${year}-12-31`;
     const [work, vacation, commute, mileage, settings, rates, yearCommute, yearMileage, ndfCount] = await Promise.all([
-      client.from("billable_work_days").select("work_date").eq("user_id", userId)
+      client.from("billable_work_days").select("work_date,day_fraction").eq("user_id", userId)
         .gte("work_date", start).lte("work_date", end).order("work_date"),
       client.from("billable_vacation_days").select("vacation_date").eq("user_id", userId)
         .gte("vacation_date", start).lte("vacation_date", end).order("vacation_date"),
@@ -51,7 +53,7 @@ export async function GET(request: Request) {
     const extraKm = mileage.data == null ? {} : { [month]: Number(mileage.data.extra_km) };
     const yearExtraKm = Object.fromEntries((yearMileage.data ?? []).map(row => [row.month_date.slice(0, 7), Number(row.extra_km)]));
     const activity = {
-      workDays: (work.data ?? []).map(row => row.work_date.slice(0, 10)),
+      workDays: (work.data ?? []).map(row => workdayKey(row.work_date, row.day_fraction)),
       vacationDays: (vacation.data ?? []).map(row => row.vacation_date.slice(0, 10)),
       commuteDays: (commute.data ?? []).map(row => row.commute_date.slice(0, 10)),
       mileageExtraKmByMonth: extraKm,
@@ -70,6 +72,6 @@ export async function GET(request: Request) {
       commuteDays: (yearCommute.data ?? []).map(row => row.commute_date.slice(0, 10)),
       mileageExtraKmByMonth: yearExtraKm
     }, month, now)[month];
-    return mobileJSON({ ...buildMobileActivityMonth(activity, month, now), expenses });
+    return mobileJSON({ ...legacyActivityMonth(buildMobileActivityMonth(activity, month, now)), expenses });
   } catch (error) { return mobileFailure(error); }
 }

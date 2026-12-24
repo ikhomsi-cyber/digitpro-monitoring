@@ -1,3 +1,4 @@
+import { workdayDate, workdayFraction, sumWorkdayFractions, isWorkdayKey } from "./workday-fraction";
 import { amountNetOfRecoverableVat } from "@/lib/recoverable-expense-vat";
 import { deriveExpenseBucket } from "@/lib/derived-expense-bucket";
 import { countsTowardDashboardExpenseTotal, type DashboardTx } from "@/lib/dashboard-metrics";
@@ -25,12 +26,12 @@ export function buildBriefActivity({date,transactions,settings,invoices,cash}:{d
  const previousYearExpensesHt=rows.some(t=>t.date.startsWith(previousYear)&&t.date<=previousEnd)?annualExpenses(previousYear,previousEnd):null;
  const expenseChangePercent=previousYearExpensesHt!==null&&previousYearExpensesHt>0?round((yearExpensesHt-previousYearExpensesHt)/previousYearExpensesHt*100):null;
  const currentYear=Number(year);
- const sourceYears=[...rows.map(row=>Number(row.date.slice(0,4))),...(settings?.days??[]).filter(day=>day<=date).map(day=>Number(day.slice(0,4))),...(invoices??[]).filter(invoice=>invoice.date<=date).map(invoice=>Number(invoice.date.slice(0,4)))].filter(value=>Number.isInteger(value)&&value>=1900&&value<=currentYear);
+ const sourceYears=[...rows.map(row=>Number(row.date.slice(0,4))),...(settings?.days??[]).filter(day=>workdayDate(day)<=date).map(day=>Number(day.slice(0,4))),...(invoices??[]).filter(invoice=>invoice.date<=date).map(invoice=>Number(invoice.date.slice(0,4)))].filter(value=>Number.isInteger(value)&&value>=1900&&value<=currentYear);
  const firstYear=Math.min(currentYear-1,...sourceYears);
  const history:ActivityYearComparison[]=Array.from({length:currentYear-firstYear+1},(_,offset)=>{
   const target=currentYear-offset;
   const cutoff=`${target}-${date.slice(5,7)}-${String(Math.min(Number(date.slice(8)),new Date(Date.UTC(target,Number(date.slice(5,7)),0)).getUTCDate())).padStart(2,"0")}`;
-  const actualDays=settings?[...new Set(settings.days)].filter(d=>d.startsWith(`${target}-`)&&d<=cutoff):[];
+  const actualDays=settings?[...new Set(settings.days)].filter(d=>d.startsWith(`${target}-`)&&workdayDate(d)<=cutoff):[];
   // Invoice month follows the existing Hiway activity convention (email issue date).
   // A billed month replaces calendar days for that month; never add both sources.
   const billedMonths=new Map<string,{amount:number;days:number|null;estimated:number;count:number}>();
@@ -51,21 +52,21 @@ export function buildBriefActivity({date,transactions,settings,invoices,cash}:{d
   const hasHistory=billedMonths.size>0||actualDays.length>0||target===currentYear&&settings!==null;
   let generatedHt:number|null=hasHistory?[...billedMonths.values()].reduce((sum,m)=>sum+m.amount,0):null;
   if(generatedHt!==null)for(const day of calendarDays){
-   const matches=(settings?.rates??[]).filter(rate=>rate.startDate<=day&&(!rate.endDate||rate.endDate>=day)&&rate.tjmHt>0).sort((a,b)=>b.startDate.localeCompare(a.startDate));
+   const matches=(settings?.rates??[]).filter(rate=>rate.startDate<=workdayDate(day)&&(!rate.endDate||rate.endDate>=workdayDate(day))&&rate.tjmHt>0).sort((a,b)=>b.startDate.localeCompare(a.startDate));
    const rate=matches[0]?.tjmHt??(target===currentYear&&!settings!.rates.length?settings!.tjm:null);
    if(!rate||!Number.isFinite(rate)){generatedHt=null;break;}
-   generatedHt+=rate;
+   generatedHt+=rate*workdayFraction(day);
   }
   const billed=[...billedMonths.values()];
   const invoiceDays=billed.length&&billed.every(m=>m.days!==null)?round(billed.reduce((sum,m)=>sum+m.days!,0)):null;
   const hasReceipts=revenues.some(t=>t.date.startsWith(`${target}-`)&&t.date<=cutoff);
-  return {year:target,cutoff,expensesHt:target===currentYear||rows.some(t=>t.date.startsWith(`${target}-`)&&t.date<=cutoff)?annualExpenses(`${target}`,cutoff):null,generatedHt:generatedHt===null?null:round(generatedHt),cashedHt:hasReceipts||target===currentYear?annual(`${target}`,cutoff):null,workedDays:hasHistory&&(!billed.length||invoiceDays!==null)?round(calendarDays.length+(invoiceDays??0)):null,invoiceDays,invoiceEstimatedDays:round(billed.reduce((sum,m)=>sum+m.estimated,0)),invoiceCount:billed.reduce((sum,m)=>sum+m.count,0),historySource:billed.length?(calendarDays.length?"mixed":"gmail"):"calendar",historyBasis:billed.length?"Factures Gmail émises au plus tard à la date de comparaison, rattachées au mois d’émission ; jours facturés, pas dates exactes de travail.":undefined};
+  return {year:target,cutoff,expensesHt:target===currentYear||rows.some(t=>t.date.startsWith(`${target}-`)&&t.date<=cutoff)?annualExpenses(`${target}`,cutoff):null,generatedHt:generatedHt===null?null:round(generatedHt),cashedHt:hasReceipts||target===currentYear?annual(`${target}`,cutoff):null,workedDays:hasHistory&&(!billed.length||invoiceDays!==null)?round(sumWorkdayFractions(calendarDays)+(invoiceDays??0)):null,invoiceDays,invoiceEstimatedDays:round(billed.reduce((sum,m)=>sum+m.estimated,0)),invoiceCount:billed.reduce((sum,m)=>sum+m.count,0),historySource:billed.length?(calendarDays.length?"mixed":"gmail"):"calendar",historyBasis:billed.length?"Factures Gmail émises au plus tard à la date de comparaison, rattachées au mois d’émission ; jours facturés, pas dates exactes de travail.":undefined};
  });
  const generatedRevenueHt=history[0].generatedHt,previousGenerated=history[1].generatedHt;
  const generatedChangePercent=generatedRevenueHt!==null&&previousGenerated!==null&&previousGenerated>0?round((generatedRevenueHt-previousGenerated)/previousGenerated*100):null;
- const days=settings?[...new Set(settings.days)].filter(day=>/^\d{4}-\d{2}-\d{2}$/.test(day)&&day.startsWith(year)):null;
+ const days=settings?[...new Set(settings.days)].filter(day=>isWorkdayKey(day)&&day.startsWith(year)):null;
  const monthDays=days?.filter(day=>day.startsWith(month));
- const workedMonth=monthDays?.filter(day=>day<=date).length??null,plannedMonth=monthDays?.filter(day=>day>date).length??null;
+ const workedMonth=monthDays?sumWorkdayFractions(monthDays.filter(day=>workdayDate(day)<=date)):null,plannedMonth=monthDays?sumWorkdayFractions(monthDays.filter(day=>workdayDate(day)>date)):null;
  const knownInvoices=invoices?.filter(i=>i.amountKind!=="inconnu"&&i.date<=date)??null;
  const outstanding=outstandingHiwayInvoices(knownInvoices,rows,now).sort((a,b)=>(a.dueDate??a.date).localeCompare(b.dueDate??b.date));
  // The next scheduled receipt must not be replaced by an old, unmatched overdue balance.

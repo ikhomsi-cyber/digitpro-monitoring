@@ -1,3 +1,4 @@
+import { workdayFraction } from "./workday-fraction";
 import {
   resolveBillableTjmForClientMonth,
   type BillableRatePeriod
@@ -43,7 +44,7 @@ export function computeActivityYearRevenueHt(
       );
       monthRateCache.set(monthKey, rate);
     }
-    total += rate;
+    total += rate * workdayFraction(iso);
   }
 
   return round2(total);
@@ -53,7 +54,7 @@ export function countWorkedDaysInYear(selected: ReadonlySet<string>, viewYear: n
   const yearPrefix = `${viewYear}-`;
   let n = 0;
   for (const iso of selected) {
-    if (iso.startsWith(yearPrefix)) n++;
+    if (iso.startsWith(yearPrefix)) n += workdayFraction(iso);
   }
   return n;
 }

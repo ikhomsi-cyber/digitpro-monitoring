@@ -1,3 +1,5 @@
+import { legacyActivity } from "@/lib/mobile/legacy-workday-format";
+import { workdayKey } from "@/lib/workday-fraction";
 import { z } from "zod";
 import { mobileAuth, mobileFailure, mobileJSON, MobileError } from "@/lib/mobile/auth";
 import { buildMobileActivity } from "@/lib/mobile/activity";
@@ -18,7 +20,7 @@ const mutationSchema = z.discriminatedUnion("kind", [
 
 async function readActivity(client: Awaited<ReturnType<typeof mobileAuth>>["client"], userId: string) {
   const [work, vacation, commute, mileage, settings, rates] = await Promise.all([
-    client.from("billable_work_days").select("work_date", { count: "exact" }).eq("user_id", userId).order("work_date"),
+    client.from("billable_work_days").select("work_date,day_fraction", { count: "exact" }).eq("user_id", userId).order("work_date"),
     client.from("billable_vacation_days").select("vacation_date", { count: "exact" }).eq("user_id", userId).order("vacation_date"),
     client.from("billable_commute_days").select("commute_date", { count: "exact" }).eq("user_id", userId),
     client.from("billable_mileage_adjustments").select("month_date,extra_km", { count: "exact" }).eq("user_id", userId),
@@ -32,7 +34,7 @@ async function readActivity(client: Awaited<ReturnType<typeof mobileAuth>>["clie
   const mileageByMonth: Record<string, number> = {};
   for (const row of mileage.data ?? []) mileageByMonth[row.month_date.slice(0, 7)] = Number(row.extra_km);
   return {
-    workDays: (work.data ?? []).map(row => row.work_date.slice(0, 10)),
+    workDays: (work.data ?? []).map(row => workdayKey(row.work_date, row.day_fraction)),
     vacationDays: (vacation.data ?? []).map(row => row.vacation_date.slice(0, 10)),
     commuteDays: (commute.data ?? []).map(row => row.commute_date.slice(0, 10)),
     mileageExtraKmByMonth: mileageByMonth,
@@ -59,7 +61,7 @@ export async function GET(request: Request) {
     if (loaded.errorMessage || count.error || count.count !== loaded.transactions.length) {
       throw new MobileError(503, "Données financières incomplètes.");
     }
-    return mobileJSON(buildMobileActivity(loaded.transactions, activity, month.data, now));
+    return mobileJSON(legacyActivity(buildMobileActivity(loaded.transactions, activity, month.data, now)));
   } catch (error) { return mobileFailure(error); }
 }
 

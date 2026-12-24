@@ -1,3 +1,4 @@
+import { workdayDate, workdayFraction, selectedWorkdayFraction } from "./workday-fraction";
 import { getFrenchPublicHolidaysForYear } from "@/lib/fr-public-holidays";
 import {
   resolveBillableTjmForClientMonth,
@@ -100,12 +101,12 @@ export function computeTjmWorkdayGauge(
   let countedBillable = 0;
   for (const iso of selected) {
     if (!iso.startsWith(prefix)) continue;
-    if (!isBillableWorkdayIso(iso, publicHolidays)) continue;
-    if (isPast) countedBillable++;
+    if (!isBillableWorkdayIso(workdayDate(iso), publicHolidays)) continue;
+    if (isPast) countedBillable += workdayFraction(iso);
     else if (isCurrent) {
-      if (iso <= todayIso) countedBillable++;
+      if (workdayDate(iso) <= todayIso) countedBillable += workdayFraction(iso);
     } else {
-      countedBillable++;
+      countedBillable += workdayFraction(iso);
     }
   }
 
@@ -118,7 +119,7 @@ export function computeTjmWorkdayGauge(
     }
   } else {
     for (const iso of billableIsos) {
-      if (!selected.has(iso)) remainingBillable++;
+      remainingBillable += 1 - selectedWorkdayFraction(selected, iso);
     }
   }
 
@@ -155,11 +156,11 @@ export function countAgendaWorkDaysInMonth(
   let n = 0;
   for (const iso of selected) {
     if (!iso.startsWith(prefix)) continue;
-    if (isPast) n++;
+    if (isPast) n += workdayFraction(iso);
     else if (isCurrent) {
-      if (iso <= todayIso) n++;
+      if (workdayDate(iso) <= todayIso) n += workdayFraction(iso);
     } else {
-      n++;
+      n += workdayFraction(iso);
     }
   }
   return n;
@@ -174,7 +175,7 @@ export function countSelectedDaysInMonth(
   const prefix = `${year}-${String(month0 + 1).padStart(2, "0")}-`;
   let n = 0;
   for (const iso of selected) {
-    if (iso.startsWith(prefix)) n++;
+    if (iso.startsWith(prefix)) n += workdayFraction(iso);
   }
   return n;
 }

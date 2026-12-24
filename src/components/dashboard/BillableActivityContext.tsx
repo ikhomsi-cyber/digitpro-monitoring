@@ -10,6 +10,7 @@ import {
   useTransition,
   type ReactNode
 } from "react";
+import { isWorkdayKey } from "@/lib/workday-fraction";
 import { toast } from "sonner";
 import { replaceBillableCommuteDays, replaceBillableMileageAdjustments, replaceBillableWorkDays, replaceBillableVacationDays, updateAnnualRevenueTarget } from "@/app/dashboard/actions";
 import { computeCurrentMonthOverview } from "@/lib/billable-calendar-metrics";
@@ -25,13 +26,13 @@ const ANNUAL_TARGET_STORAGE_KEY = "digitpro:annual-revenue-target-ht";
 const COMMUTE_STORAGE_KEY = "digitpro:billable-commute-days-iso";
 const MILEAGE_EXTRA_STORAGE_KEY = "digitpro:billable-mileage-extra-km";
 
-function parseStored(raw: string | null): Set<string> {
+function parseStored(raw: string | null, allowHalf = false): Set<string> {
   if (!raw) return new Set();
   try {
     const a = JSON.parse(raw) as unknown;
     if (!Array.isArray(a)) return new Set();
     return new Set(
-      a.filter((x): x is string => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x))
+      a.filter((x): x is string => typeof x === "string" && (allowHalf ? isWorkdayKey(x) : /^\d{4}-\d{2}-\d{2}$/.test(x)))
     );
   } catch {
     return new Set();
@@ -147,7 +148,7 @@ export function BillableActivityProvider({
       lastCommutePersistedRef.current = [...initialCommuteDayIsos].sort().join(",");
       lastMileageExtraPersistedRef.current = JSON.stringify(initialMileageExtraKmByMonth);
     } else if (typeof window !== "undefined") {
-      setSelected(parseStored(localStorage.getItem(STORAGE_KEY)));
+      setSelected(parseStored(localStorage.getItem(STORAGE_KEY), true));
       setVacationDays(parseStored(localStorage.getItem(VACATION_STORAGE_KEY)));
       setCommuteDays(parseStored(localStorage.getItem(COMMUTE_STORAGE_KEY)));
       setMileageExtraKmByMonth(parseMonthlyKm(localStorage.getItem(MILEAGE_EXTRA_STORAGE_KEY)));

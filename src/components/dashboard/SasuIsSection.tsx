@@ -158,7 +158,7 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError, hiwa
       </div>
       <div className="grid gap-3 rounded-2xl bg-[var(--dp-accent-soft)] p-4 sm:grid-cols-3">
         <div><p className="text-xs font-semibold">CA HT généré estimé</p><p className="mt-1 text-2xl font-semibold tabular-nums" data-testid="sasu-is-ca">{activity.hydrated ? euro(plan.revenue) : "…"}</p></div>
-        <div><p className="text-xs font-semibold">{includePlanned ? "Jours cochés, prévus inclus" : "Jours travaillés cochés"}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{activity.hydrated ? fmt.int(plan.days.length) : "…"}</p></div>
+        <div><p className="text-xs font-semibold">{includePlanned ? "Jours cochés, prévus inclus" : "Jours travaillés cochés"}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{activity.hydrated ? fmt.days(plan.workedDays) : "…"}</p></div>
         <div><p className="text-xs font-semibold">Reste à provisionner{resultIsTentative ? " · provisoire" : ""}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{euro(tracked.remaining)}</p></div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -303,7 +303,7 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError, hiwa
         <div className="overflow-x-auto"><table className="w-full min-w-[380px] text-left text-sm tabular-nums">
           <thead className="text-xs text-[var(--dp-muted)]"><tr><th scope="col" className="py-2">Jour</th><th scope="col" className="text-right">CA du jour</th><th scope="col" className="text-right">CA cumulé</th><th scope="col" className="text-right">Après IS estimé</th></tr></thead>
           <tbody>{(showAllDays ? rows : rows.slice(0, 10)).map(day => <tr key={day.date} className="border-t border-[var(--dp-line)]">
-            <th scope="row" className="py-2 pr-2 font-medium">{labelDate(day.date)}{day.planned ? " · prévu" : ""}</th><td className="text-right">{euro(day.rate)}</td><td className="text-right">{euro(day.revenue)}</td><td className="text-right font-semibold">{fmt.signedEuro(day.afterIs)}</td>
+            <th scope="row" className="py-2 pr-2 font-medium">{labelDate(day.date)}{day.fraction === 0.5 ? " · ½ j" : ""}{day.planned ? " · prévu" : ""}</th><td className="text-right">{euro(day.rate)}</td><td className="text-right">{euro(day.revenue)}</td><td className="text-right font-semibold">{fmt.signedEuro(day.afterIs)}</td>
           </tr>)}</tbody>
         </table></div>
         {rows.length > 10 && <button type="button" className="rounded-xl border border-[var(--dp-line)] px-3 py-2 text-sm font-semibold" onClick={() => setShowAllDays(!showAllDays)}>{showAllDays ? "Afficher les 10 derniers jours" : "Voir tous les jours"}</button>}

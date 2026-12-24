@@ -1,3 +1,4 @@
+import { workdayDate, workdayFraction, sumWorkdayFractions } from "./workday-fraction";
 import {
   buildYearRevenueCapacityDaySet,
   effectiveRevenueAnalyticsDateIso,
@@ -101,7 +102,7 @@ function workedDaysByMonthFromSelection(
     const year = Number(iso.slice(0, 4));
     if (year >= maxYearExclusive) continue;
     const monthKey = iso.slice(0, 7);
-    map.set(monthKey, (map.get(monthKey) ?? 0) + 1);
+    map.set(monthKey, (map.get(monthKey) ?? 0) + workdayFraction(iso));
   }
   return map;
 }
@@ -392,8 +393,8 @@ function planRevenueForMonth(
 ): number {
   let total = 0;
   for (const iso of capacitySet) {
-    if (!iso.startsWith(`${monthKey}-`) || iso <= todayIso) continue;
-    total += resolveTjmForMonth(monthKey, billableRatePeriods, clientName, fallbackTjmHt, tjmCache);
+    if (!iso.startsWith(`${monthKey}-`) || workdayDate(iso) <= todayIso) continue;
+    total += workdayFraction(iso) * resolveTjmForMonth(monthKey, billableRatePeriods, clientName, fallbackTjmHt, tjmCache);
   }
   return total;
 }
@@ -444,8 +445,8 @@ export function computeYearEndProjection(input: {
   const habits = buildHistoricalHabits(input.transactions, input.selectedWorkDayIsos, year);
   const weights = resolveBlendWeights(
     habits.yearsSampled,
-    selectedInYear.size,
-    sortedCapacity.length,
+    sumWorkdayFractions(selectedInYear),
+    sumWorkdayFractions(sortedCapacity),
     monthsElapsed
   );
 
@@ -464,8 +465,8 @@ export function computeYearEndProjection(input: {
   let ytdCapacityDays = 0;
   let remainingCapacityDays = 0;
   for (const iso of sortedCapacity) {
-    if (iso <= todayIso) ytdCapacityDays += 1;
-    else remainingCapacityDays += 1;
+    if (workdayDate(iso) <= todayIso) ytdCapacityDays += workdayFraction(iso);
+    else remainingCapacityDays += workdayFraction(iso);
   }
 
   const remainingMonthKeys = remainingMonthKeysInYear(year, monthsElapsed);
@@ -495,7 +496,7 @@ export function computeYearEndProjection(input: {
     for (let month1 = 1; month1 <= 12; month1++) {
       const monthKey = monthKeyFromParts(year, month1);
       const actual = revenueByMonth.get(monthKey) ?? 0;
-      const days = [...selectedInYear].filter(iso => iso.startsWith(`${monthKey}-`)).length;
+      const days = sumWorkdayFractions([...selectedInYear].filter(iso => iso.startsWith(`${monthKey}-`)));
       const planned = days * resolveTjmForMonth(monthKey, input.billableRatePeriods, clientName, input.fallbackTjmHt, tjmCache);
       // Receipts already recorded in the current month are included once.
       const revenueHt = round2(month1 < monthsElapsed ? actual : Math.max(actual, planned));
@@ -553,8 +554,8 @@ export function computeYearEndProjection(input: {
     currentMonthKey: monthKeyFromParts(year, monthsElapsed),
     confidence: resolveConfidence(
       ytdCapacityDays,
-      sortedCapacity.length,
-      selectedInYear.size,
+      sumWorkdayFractions(sortedCapacity),
+      sumWorkdayFractions(selectedInYear),
       input.statsReady,
       habits.yearsSampled,
       monthsElapsed
@@ -562,8 +563,8 @@ export function computeYearEndProjection(input: {
     detail: {
       ytdCapacityDays,
       remainingCapacityDays,
-      totalCapacityDays: sortedCapacity.length,
-      explicitPlannedDays: selectedInYear.size,
+      totalCapacityDays: sumWorkdayFractions(sortedCapacity),
+      explicitPlannedDays: sumWorkdayFractions(selectedInYear),
       ytdActualRevenueHtEur: round2(ytdActualRevenueHtEur),
       habitYearsSampled: habits.yearsSampled,
       basisLabel: input.useCalendarPlan ? "Encaissements réels + jours cochés × TJM du mois. Aucun jour ajouté automatiquement." : formatBasisLabel(weights, habits.yearsSampled)

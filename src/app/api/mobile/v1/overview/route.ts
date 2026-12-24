@@ -1,3 +1,5 @@
+import { legacyOverview } from "@/lib/mobile/legacy-workday-format";
+import { workdayKey } from "@/lib/workday-fraction";
 import { mobileAuth, mobileJSON, mobileFailure, MobileError } from "@/lib/mobile/auth";
 import { buildMobileOverview } from "@/lib/mobile/overview";
 import { loadAllUserTransactionsFromSupabase } from "@/lib/supabase/fetch-all-transactions";
@@ -11,10 +13,10 @@ export async function GET(request: Request) {
     const loadDays = async () => {
       const days: string[] = [];
       for (let from = 0; ; from += 1000) {
-        const result = await client.from("billable_work_days").select("work_date", { count: "exact" })
+        const result = await client.from("billable_work_days").select("work_date,day_fraction", { count: "exact" })
           .eq("user_id", userId).order("work_date").range(from, from + 999);
         if (result.error || result.count == null) throw new MobileError(503, "Calendrier indisponible.");
-        days.push(...(result.data ?? []).map(r => r.work_date));
+        days.push(...(result.data ?? []).map(r => workdayKey(r.work_date, r.day_fraction)));
         if (days.length >= result.count) break;
         if (!result.data?.length || from >= 49000) throw new MobileError(503, "Calendrier incomplet.");
       }
@@ -33,11 +35,11 @@ export async function GET(request: Request) {
         count.count !== loaded.transactions.length || rates.count !== rates.data?.length) {
       throw new MobileError(503, "Données incomplètes. Réessayez après synchronisation.");
     }
-    return mobileJSON(buildMobileOverview(loaded.transactions, {
+    return mobileJSON(legacyOverview(buildMobileOverview(loaded.transactions, {
       days, tjm: settings.data?.tjm_ht ?? null,
       rates: (rates.data ?? []).map(r => ({ clientName: r.client_name, startDate: r.start_date,
         endDate: r.end_date, tjmHt: Number(r.tjm_ht) })),
       invoices: invoices
-    }));
+    })));
   } catch (error) { return mobileFailure(error); }
 }

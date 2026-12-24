@@ -90,7 +90,7 @@ function ChartTooltip({
       </div>
       {p.kind !== "a_facturer" ? (
         <div className="mt-1 tabular-nums text-ink-700 dark:text-ink-300">
-          <span className={`font-semibold ${toneClass}`}>{fmt.int(p.days)} j.</span>
+          <span className={`font-semibold ${toneClass}`}>{fmt.days(p.days)} j.</span>
         </div>
       ) : null}
       <div className="mt-0.5 text-[11px] text-ink-500 dark:text-ink-400">{meta.tooltipHint}</div>
@@ -100,7 +100,7 @@ function ChartTooltip({
         </div>
       ) : p.kind === "a_facturer" && p.plannedCaHt != null && p.plannedDays != null ? (
         <div className="mt-0.5 text-[11px] font-semibold text-violet-800 dark:text-violet-300">
-          CA prévu : {fmt.euro(p.plannedCaHt)} HT · {fmt.int(p.plannedDays)} j. facturés
+          CA prévu : {fmt.euro(p.plannedCaHt)} HT · {fmt.days(p.plannedDays)} j. facturés
         </div>
       ) : (
         <div className="mt-0.5 text-[11px] text-ink-500 dark:text-ink-400">
@@ -197,12 +197,12 @@ export function BillableInvoiceWorkedDaysChart({
         Jours facturés
       </p>
       <p className="mb-1.5 text-[11px] font-semibold tabular-nums text-ink-900 dark:text-ink-100">
-        Jours travaillés affichés : {fmt.int(totalWorkedDaysInPeriod)} j.{" "}
+        Jours travaillés affichés : {fmt.days(totalWorkedDaysInPeriod)} j.{" "}
         <span className="font-normal text-ink-500 dark:text-ink-400">({periodLabel})</span>
       </p>
       {averageDaysPerMonth != null && monthsInView > 0 ? (
         <p className="mb-1.5 text-[11px] font-medium tabular-nums text-emerald-900/90 dark:text-emerald-200/90">
-          Moyenne encaissé : {fmt.int(averageDaysPerMonth)} j. / mois{" "}
+          Moyenne encaissé : {fmt.days(averageDaysPerMonth)} j. / mois{" "}
           <span className="font-normal text-ink-500 dark:text-ink-400">
             ({fmt.int(monthsInView)} mois encaissé{monthsInView > 1 ? "s" : ""})
           </span>

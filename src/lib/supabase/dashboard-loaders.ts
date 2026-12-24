@@ -1,3 +1,4 @@
+import { workdayKey } from "@/lib/workday-fraction";
 import "server-only";
 
 import { computeDashboardHeroStats, type DashboardHeroStats } from "@/lib/dashboard-hero-stats";
@@ -51,12 +52,18 @@ export async function loadBillableActivitySettings(client: SupabaseServerClient,
   initialAnnualRevenueTargetHt: number | null;
   billableRatePeriods: BillableRatePeriod[];
 }> {
-  const [daysRes, vacationRes, commuteRes, mileageRes, setRes, ratesRes] = await Promise.all([
-    client
-      .from("billable_work_days")
-      .select("work_date")
-      .eq("user_id", userId)
-      .order("work_date", { ascending: true }),
+  const loadWorkDays = async () => {
+    const days: string[] = [];
+    for (let offset = 0; ; offset += 500) {
+      const page = await client.from("billable_work_days").select("work_date,day_fraction")
+        .eq("user_id", userId).order("work_date", { ascending: true }).range(offset, offset + 499);
+      if (page.error) throw new Error("Calendrier indisponible : enregistrement suspendu.");
+      days.push(...(page.data ?? []).map(row => workdayKey(row.work_date, row.day_fraction)));
+      if ((page.data?.length ?? 0) < 500) return days;
+    }
+  };
+  const [initialBillableWorkDays, vacationRes, commuteRes, mileageRes, setRes, ratesRes] = await Promise.all([
+    loadWorkDays(),
     client
       .from("billable_vacation_days")
       .select("vacation_date")
@@ -75,10 +82,6 @@ export async function loadBillableActivitySettings(client: SupabaseServerClient,
       .eq("user_id", userId)
       .order("start_date", { ascending: false })
   ]);
-
-  const initialBillableWorkDays = !daysRes.error && daysRes.data
-    ? daysRes.data.map((r) => String((r as { work_date: string }).work_date).slice(0, 10))
-    : [];
 
   const initialBillableVacationDays =
     !vacationRes.error && vacationRes.data
