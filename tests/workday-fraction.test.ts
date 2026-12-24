@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { workdayKey, setWorkdayFraction, selectedWorkdayFraction, sumWorkdayFractions } from '@/lib/workday-fraction';
+import { cycleWorkdayFraction, workdayKey, setWorkdayFraction, selectedWorkdayFraction, sumWorkdayFractions } from '@/lib/workday-fraction';
 import { computeAgendaBillableGauge, computeMonthActivityCaHt, countSelectedDaysInMonth } from '@/lib/billable-calendar-metrics';
 import { computeActivityYearRevenueHt, countWorkedDaysInYear } from '@/lib/activity-productivity';
 import { computeIsPlan, defaultIsSettings } from '@/lib/sasu-is-plan';
@@ -19,6 +19,21 @@ describe('Demi-journées Activité', () => {
     expect([...days]).toEqual(['2027-01-04']);
     setWorkdayFraction(days, '2027-01-04', 0);
     expect(days.size).toBe(0);
+  });
+  it('cycles empty → full → half → empty over repeated taps without changing other dates', () => {
+    const date = '2027-01-05';
+    const original = new Set(['2027-01-04']);
+    const first = cycleWorkdayFraction(original, date);
+    expect(selectedWorkdayFraction(first, date)).toBe(1);
+    expect(sumWorkdayFractions(first)).toBe(2);
+    const second = cycleWorkdayFraction(first, date);
+    expect(selectedWorkdayFraction(second, date)).toBe(0.5);
+    expect(sumWorkdayFractions(second)).toBe(1.5);
+    const third = cycleWorkdayFraction(second, date);
+    expect(third).toEqual(original);
+    expect(first.has(date)).toBe(true);
+    expect(original.has(date)).toBe(false);
+    expect(cycleWorkdayFraction(third, date)).toEqual(first);
   });
   it('counts half of today, excludes future work, and uses the correct revenue', () => {
     expect(computeAgendaBillableGauge(selected, 2027, 0, now)).toMatchObject({ countedBillable: 1.5, totalBillableMonth: 2, remainingBillable: 0.5 });
