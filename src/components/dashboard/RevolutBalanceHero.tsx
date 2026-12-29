@@ -6,9 +6,11 @@ import { useDashboardDisplayFormat } from "@/components/dashboard/DashboardDispl
 import type { DashboardHeroStats } from "@/lib/dashboard-hero-stats";
 
 export function RevolutBalanceHero({
+  isYear = false,
   stats,
   statsReady = true
 }: {
+  isYear?: boolean;
   stats: DashboardHeroStats;
   statsReady?: boolean;
 }) {
@@ -33,13 +35,13 @@ export function RevolutBalanceHero({
       </div>
       <dl className="dp-cash-breakdown">
         <div>
-          <dt><ShieldCheck size={16} aria-hidden="true" /><span>{rewardPositive ? "Rémunération à verser" : "Dette nette"}</span></dt>
+          <dt><ShieldCheck size={16} aria-hidden="true" /><span>{isYear ? "Solde hors IS · CSG 9,7 %" : rewardPositive ? "Rémunération à verser" : "Dette nette"}</span></dt>
           <dd data-negative={!rewardPositive}>
-            <span aria-busy={!statsReady}>{statsReady ? remunerationEur == null ? "—" : fmt.euro(Math.abs(remunerationEur)) : <span aria-label="Calcul en cours">—</span>}</span>
+            <span aria-busy={!statsReady}>{statsReady ? remunerationEur == null ? "—" : fmt.euro(isYear ? remunerationEur : Math.abs(remunerationEur)) : <span aria-label="Calcul en cours">—</span>}</span>
           </dd>
         </div>
         <div>
-          <dt><MarginIcon size={16} aria-hidden="true" /><span>À 17,2 %</span></dt>
+          <dt><MarginIcon size={16} aria-hidden="true" /><span>{isYear ? "Hors IS · CSG 17,2 %" : "À 17,2 %"}</span></dt>
           <dd data-negative={csgMarginEur != null && csgMarginEur < 0}>
             <span aria-busy={!statsReady}>{statsReady ? csgMarginEur == null ? "—" : fmt.euroExact(csgMarginEur) : <span aria-label="Calcul en cours">—</span>}</span>
           </dd>

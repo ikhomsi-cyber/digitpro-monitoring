@@ -2,7 +2,6 @@ import { runInNewContext } from "node:vm";
 import { DARK_MODE_LOCAL_STORAGE_KEY } from "@/lib/dark-mode-flag";
 import { describe, expect, it } from "vitest";
 import {
-  APP_DESIGN_MODE_STORAGE_KEY, HIWAY_LIGHT_BACKGROUND, HIWAY_DARK_BACKGROUND, parseAppDesignMode,
   APP_APPEARANCE_BOOTSTRAP, APP_COLOR_THEMES, APP_COLOR_THEME_STORAGE_KEY, DEFAULT_APP_COLOR_THEME,
   appThemeBackgroundColor,
   appThemeChromeColor,
@@ -49,7 +48,7 @@ function bootAppearance(color: string | null, dark: string | null, pathname = "/
       localStorage: {
         getItem: (key: string) => ({
           [APP_COLOR_THEME_STORAGE_KEY]: color,
-          [APP_DESIGN_MODE_STORAGE_KEY]: design,
+          "digitpro-design-mode": design,
           [DARK_MODE_LOCAL_STORAGE_KEY]: dark,
           privacyBlur: "1"
         })[key] ?? null
@@ -85,30 +84,8 @@ describe("first paint uses the saved appearance", () => {
 });
 
 
-describe("Hiway Clone design mode", () => {
-  it("uses the Hiway dark canvas without overwriting the user's palette", () => {
-    const { root, toggles, meta } = bootAppearance("amethyst", "1", "/dashboard", "hiway-clone");
-    expect(root.dataset.designMode).toBe("hiway-clone");
-    expect(root.dataset.colorTheme).toBe("amethyst");
-    expect(root.dataset.preferredDark).toBe("1");
-    expect(toggles.get("dark")).toBe(true);
-    expect(root.style.backgroundColor).toBe(HIWAY_DARK_BACKGROUND);
-    expect(meta).toBe(HIWAY_DARK_BACKGROUND);
-  });
-
-  it("honors light mode on the Hiway route even with Gris nuage selected", () => {
-    const { root, toggles, meta } = bootAppearance("cloud", "0", "/hiway", "hiway-clone");
-    expect(toggles.get("dark")).toBe(false);
-    expect(root.style.backgroundColor).toBe(HIWAY_LIGHT_BACKGROUND);
-    expect(meta).toBe(HIWAY_LIGHT_BACKGROUND);
-  });
-
-  it("defaults to DigitPro and restores the original preferred appearance on exit", () => {
-    expect(parseAppDesignMode("garbage")).toBe("digitpro");
-    expect(parseAppDesignMode("hiway-clone")).toBe("hiway-clone");
-    const { root, toggles } = bootAppearance("amethyst", "1", "/dashboard", "digitpro");
-    expect(root.dataset.designMode).toBe("digitpro");
-    expect(root.dataset.colorTheme).toBe("amethyst");
-    expect(toggles.get("dark")).toBe(true);
-  });
+it("ignores the retired clone setting and preserves the DigitPro palette", () => {
+  const { root, meta } = bootAppearance("amethyst", "1", "/dashboard", "hiway-clone");
+  expect(root.style.backgroundColor).toBe(appThemeBackgroundColor("amethyst", true));
+  expect(meta).toBe(appThemeChromeColor("amethyst", true));
 });

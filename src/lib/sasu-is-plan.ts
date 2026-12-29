@@ -1,3 +1,5 @@
+import { isRevenueCategory } from "./revenue-category";
+import { isPowensComingStoredLabel } from "./ndf-digitpro";
 import { workdayDate, workdayFraction, sumWorkdayFractions, isWorkdayKey } from "./workday-fraction";
 import { resolveBillableTjmForMonth, type BillableRatePeriod } from "./billable-client-days";
 import { annualMileageAllowanceEur, commuteRoundTripKm } from "./pluxee-commute-indemnity";
@@ -92,7 +94,7 @@ export function computeIsPlan(input: Inputs) {
     const surplus = revenue - operatingTarget;
     const taxable = Math.max(0, surplus + cents(s.reintegrations));
     const tax = estimateCorporateTaxCents(taxable, s.reducedIs);
-    return { fixedCovered: eur(fixedCovered), expenseCovered: eur(expenseCovered),
+    return { taxable: eur(taxable), fixedCovered: eur(fixedCovered), expenseCovered: eur(expenseCovered),
       surplus: eur(surplus), tax: eur(tax), afterIs: eur(surplus - tax) };
   };
 
@@ -154,19 +156,51 @@ export function parseBudgetTracking(raw: unknown): IsBudgetTracking {
 
 /** Réserve de pilotage, distincte du résultat fiscal : les dépenses consommées ne sont pas un reliquat. */
 export function allocateIsBudget(revenue: number, targets: Record<IsBudgetGroup, number>, tracking: IsBudgetTracking) {
-  let available = cents(revenue);
+  let available = Math.max(0, cents(revenue));
+  const payments = isBudgetGroups.map(key => {
+    const paid = Math.min(available, cents(tracking[key]?.spent ?? 0));
+    available -= paid;
+    return paid;
+  });
   let cumulative = 0;
-  const groups = isBudgetGroups.map(key => {
+  const groups = isBudgetGroups.map((key, index) => {
     const planned = Math.max(0, cents(targets[key]));
     const spent = cents(tracking[key]?.spent ?? 0);
     const closed = tracking[key]?.closed === true;
     const target = closed ? spent : Math.max(spent, planned);
     cumulative += target;
-    const funded = Math.min(available, target);
-    available -= funded;
+    const reserved = Math.min(available, target - spent);
+    available -= reserved;
+    const funded = payments[index] + reserved;
     return { key, planned: eur(planned), target: eur(target), funded: eur(funded), spent: eur(spent), closed,
       balance: eur(Math.max(0, funded - spent)), toFund: eur(target - funded), cumulative: eur(cumulative),
       overrun: eur(Math.max(0, spent - planned)) };
   });
   return { groups, target: eur(cumulative), remaining: eur(groups.reduce((sum, group) => sum + cents(group.toFund), 0)), unallocated: eur(available) };
+}
+
+// Les réserves suivent la date bancaire, sans décalage analytique en fin de mois.
+export function isReceiptsHt(rows: readonly import("./dashboard-metrics").DashboardTx[], today: string) {
+  let total = 0;
+  for (const tx of rows) {
+    const date = tx.date.slice(0, 10);
+    if (!date.startsWith("2027-") || date > today || (tx.scope ?? "pro") !== "pro"
+      || !isRevenueCategory(tx.category) || isPowensComingStoredLabel(tx.label)
+      || !Number.isFinite(tx.amount)) continue;
+    total += cents(tx.amount);
+  }
+  return eur(Math.max(0, Math.round(total / 1.2)));
+}
+
+export function reserveForecast(received: number, targets: Record<IsBudgetGroup, number>, tracking: IsBudgetTracking, tax: number) {
+  // Les dépenses déjà réglées ont consommé la trésorerie, quelle que soit leur priorité.
+  const paid = isBudgetGroups.reduce((sum, key) => sum + cents(tracking[key]?.spent ?? 0), 0);
+  const receipts = Math.max(0, cents(received));
+  const cash = Math.max(0, receipts - paid);
+  const provision = Math.min(cash, cents(tax));
+  const budget = allocateIsBudget(eur(receipts - provision), targets, tracking);
+  const taxGap = cents(tax) - provision;
+  return { ...budget, provision: eur(provision), taxGap: eur(taxGap),
+    remaining: eur(cents(budget.remaining) + taxGap),
+    priority: budget.groups.find(group => group.toFund > 0) };
 }

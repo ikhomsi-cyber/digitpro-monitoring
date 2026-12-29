@@ -89,3 +89,20 @@ it("importe seulement les valeurs locales valides sans changer le suivi des dép
   expect(parseBudgetImport({settings:{brut:4100,marge:1500,cesu:0,ndf:-1,unknown:1},tracking:{},fixedBreakdown:{bank:99,unknown:300}})).toEqual({settings:{brut:4100,marge:1500,cesu:0},fixedBreakdown:{bank:99}});
   expect(parseBudgetImport({settings:{ndf:-1}})).toBeNull();
 });
+
+import { isReceiptsHt, reserveForecast } from "../src/lib/sasu-is-plan";
+it("réserve les encaissements nets à la date bancaire sans anticiper les factures", () => {
+  const tx = { id:"x", company:"Test", label:"Virement", category:"Chiffre d’affaires", amount:1200, date:"2027-01-29" };
+  expect(isReceiptsHt([tx, {...tx, amount:-120}, {...tx, scope:"personal"}, {...tx, label:"[en cours] Test"},
+    {...tx, date:"2026-12-30"}, {...tx, date:"2027-02-01"}], "2027-01-31")).toBe(900);
+  expect(isReceiptsHt([tx], "2026-12-31")).toBe(0);
+});
+it("déduit le déjà payé et l’IS une fois avant de financer les essentiels", () => {
+  const targets = { essentiels:1000, frais:500, avantages:100, marge:100 };
+  const b = reserveForecast(1250,targets,{ frais:{spent:200,closed:false} },150);
+  expect(b.groups.map(g=>g.balance)).toEqual([900,0,0,0]);
+  expect(b.priority?.key).toBe("essentiels");
+  expect(b.remaining).toBe(600);
+  expect(reserveForecast(2000,targets,{},150).unallocated).toBe(150);
+  expect(reserveForecast(50,targets,{},150).taxGap).toBe(100);
+});

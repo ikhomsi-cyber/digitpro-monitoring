@@ -1,4 +1,4 @@
-export const DEFAULT_AUTH_REDIRECT = "/espaces";
+export const DEFAULT_AUTH_REDIRECT = "/dashboard";
 
 /**
  * Restricts post-authentication navigation to an internal application path.

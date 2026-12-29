@@ -9,7 +9,7 @@ import type { DashboardTx } from "@/lib/dashboard-metrics";
 import { DashboardExpensePicto } from "./DashboardExpensePicto";
 import { estimateSasuIsHistory, type HistoricalAmount, type HistoricalKey } from "@/lib/sasu-is-history";
 import { isPowensComingStoredLabel, summarizeNdfDigitProForMonth } from "@/lib/ndf-digitpro";
-import { allocateIsBudget, computeIsPlan, defaultIsSettings, fixedBreakdownLabels, isoDateParis, parseBudgetImport, parseBudgetTracking, parseIsSettings, type FixedBreakdown, type IsBudgetGroup, type IsBudgetTracking, type IsSettings, type MoneyKey } from "@/lib/sasu-is-plan";
+import { reserveForecast, isReceiptsHt, computeIsPlan, defaultIsSettings, fixedBreakdownLabels, isoDateParis, parseBudgetImport, parseBudgetTracking, parseIsSettings, type FixedBreakdown, type IsBudgetGroup, type IsBudgetTracking, type IsSettings, type MoneyKey } from "@/lib/sasu-is-plan";
 
 const labels: Record<MoneyKey, [string, string]> = {
   hiway: ["Abonnement Hiway", "€/mois, sur 12 mois"],
@@ -61,7 +61,8 @@ function Lines({ rows }: { rows: Array<[string, string, string?]> }) {
   </dl>;
 }
 
-export function SasuIsSection({ transactions, ownerId, demoMode, loadError, hiwayIk }: {
+export function SasuIsSection({ transactions, ownerId, demoMode, loadError, hiwayIk, compact = false }: {
+  compact?: boolean;
   transactions: DashboardTx[]; ownerId?: string; demoMode: boolean; loadError?: string | null; hiwayIk?: HistoricalAmount;
 }) {
   const activity = useBillableActivity();
@@ -143,38 +144,59 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError, hiwa
   const resultIsTentative = missing > 0 || Boolean(loadError);
   const advantages = Math.round(((effective.ancv ?? 0) + (effective.cesu ?? 0)) * 100) / 100;
   const targets = { essentiels: Math.max(0, plan.fixed - advantages), frais: plan.expenses, avantages: advantages, marge: effective.marge ?? 0 };
-  const tracked = allocateIsBudget(plan.revenue, targets, masked || demoMode ? {} : tracking);
+  const received = useMemo(() => isReceiptsHt(transactions, today), [transactions, today]);
+  const funding = includePlanned ? plan.revenue : received;
+  const tracked = reserveForecast(funding, targets, masked || demoMode ? {} : tracking, plan.tax);
+  const essential = tracked.groups[0];
   const targetNames: Record<IsBudgetGroup, string> = { essentiels: "Fonctionnement et paie", frais: "IK et notes de frais", avantages: "ANCV et CESU", marge: "Achats ponctuels et imprévus" };
   const rows = [...plan.days].reverse();
-  return <div className="space-y-4 text-[var(--dp-ink)]">
+  const summary = (
     <header className="dp-panel space-y-5 overflow-hidden p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--dp-accent)]">DigitPro Consulting · Exercice 2027</p>
-          <h2 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">De l’activité au résultat</h2>
-          <p className="mt-2 max-w-xl text-sm text-[var(--dp-muted)]">Tes jours travaillés alimentent les quatre réserves dans l’ordre. Le CA généré n’est pas le CA encaissé.</p>
+          <h2 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">IS & réserves</h2>
+          <p className="mt-2 max-w-xl text-sm text-[var(--dp-muted)]">{today < "2027-01-01" ? "Préparation du passage à l’IS au 1er janvier 2027." : "Exercice du 1er janvier au 31 décembre 2027."} Les jours travaillés servent à estimer le bénéfice annuel.</p>
         </div>
-        <MonitoringNavLink href="/dashboard?section=activite" className="inline-flex items-center gap-2 rounded-xl border border-[var(--dp-line)] px-3 py-2 text-sm font-semibold">Ouvrir Activité <ArrowUpRight size={15} aria-hidden /></MonitoringNavLink>
+        <MonitoringNavLink href={compact ? "/dashboard?section=sasu-is" : "/dashboard?section=activite"} className="inline-flex items-center gap-2 rounded-xl border border-[var(--dp-line)] px-3 py-2 text-sm font-semibold">{compact ? "Gérer les réserves" : "Ouvrir Activité"} <ArrowUpRight size={15} aria-hidden /></MonitoringNavLink>
       </div>
-      <div className="grid gap-3 rounded-2xl bg-[var(--dp-accent-soft)] p-4 sm:grid-cols-3">
-        <div><p className="text-xs font-semibold">CA HT généré estimé</p><p className="mt-1 text-2xl font-semibold tabular-nums" data-testid="sasu-is-ca">{activity.hydrated ? euro(plan.revenue) : "…"}</p></div>
-        <div><p className="text-xs font-semibold">{includePlanned ? "Jours cochés, prévus inclus" : "Jours travaillés cochés"}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{activity.hydrated ? fmt.days(plan.workedDays) : "…"}</p></div>
-        <div><p className="text-xs font-semibold">Reste à provisionner{resultIsTentative ? " · provisoire" : ""}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{euro(tracked.remaining)}</p></div>
+      <div className="dp-switch" role="group" aria-label="Source de financement">
+        <button type="button" aria-pressed={!includePlanned} onClick={() => setIncludePlanned(false)}>Encaissé</button>
+        <button type="button" aria-pressed={includePlanned} onClick={() => setIncludePlanned(true)}>Projection</button>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="inline-flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="accent-[var(--dp-accent)]" checked={includePlanned} onChange={e => setIncludePlanned(e.target.checked)} /> Inclure les jours futurs cochés</label>
-        {plan.nextRate > 0 && tracked.remaining > 0 ? <p className="text-xs text-[var(--dp-muted)]">Encore ≈ {fmt.int(Math.ceil(tracked.remaining / plan.nextRate))} j à {euro(plan.nextRate)} HT/j</p> : null}
+      <div className="dp-priority" data-private aria-live="polite">
+        <div>
+          <p>01 · Réserve essentielle</p>
+          <h3>Fonctionnement et paie</h3>
+          <strong>{settingsReady && !loadError ? euro(essential.balance) : "—"}</strong>
+          <p>{includePlanned ? "Solde projeté" : "Solde estimé après dépenses saisies"}</p>
+        </div>
+        {!masked && !loadError && settingsReady && essential.target > 0 && <div className="dp-ring" style={{ backgroundImage: `conic-gradient(var(--dp-on-feature-accent) ${pct(essential.funded, essential.target)}%, #ffffff20 0)` }}>
+          <span>{Math.floor(pct(essential.funded, essential.target))} %<small>financé</small></span>
+        </div>}
       </div>
-      {includePlanned && <p className="text-xs text-[var(--dp-muted)]">Mode scénario : les jours futurs ne sont ni travaillés ni encaissés.</p>}
+      {!loadError && settingsReady && !masked && <p className="text-sm" data-private>
+        {tracked.priority ? <>Prochaine priorité · <b>{targetNames[tracked.priority.key]}</b> · {euro(tracked.priority.toFund)} à financer</> : "Enveloppes financées selon le budget saisi."}
+      </p>}
+      <div className="dp-is-stats" data-private>
+        <div><p>{includePlanned ? "CA projeté HT" : "CA encaissé HT"}</p><strong>{loadError ? "—" : euro(funding)}</strong></div>
+        <div><p>IS estimé{resultIsTentative ? " · provisoire" : ""}</p><strong>{activity.hydrated && settingsReady ? euro(plan.tax) : "…"}</strong></div>
+        <div><p>À provisionner</p><strong>{loadError ? "—" : euro(tracked.remaining)}</strong></div>
+      </div>
+      <p className="text-sm" data-private><span data-testid="sasu-is-ca">{activity.hydrated ? euro(plan.revenue) : "…"}</span> HT générés sur {fmt.days(plan.workedDays)} j {includePlanned ? "prévus inclus" : "travaillés"}.</p>
+      <p className="text-xs leading-relaxed text-[var(--dp-muted)]">{includePlanned ? "Simulation si toutes les journées cochées sont encaissées, jours futurs inclus." : "Recettes pro classées en chiffre d’affaires, nettes des remboursements, par date bancaire en 2027. TVA supposée de 20 %."} Après dépenses saisies et provision d’IS, les fonds vont d’abord aux essentiels, puis aux frais, aux avantages et aux imprévus.</p>
       {loadError && <p role="status" className="text-sm text-[var(--dp-muted)]">Historique des transactions incomplet. Vérifie les NDF avant d’utiliser l’estimation.</p>}
       {resultIsTentative && <p role="status" className="rounded-xl border border-[var(--dp-line)] px-3 py-2 text-sm">{missing ? `${fmt.int(missing)} hypothèse(s) à renseigner : les champs vides ne sont pas inclus.` : "Estimation à vérifier."}</p>}
     </header>
+  );
+  if (compact) return summary;
+  return <div className="space-y-4 text-[var(--dp-ink)]">
+    {summary}
 
-
-    {!masked && <section className="dp-panel space-y-4 p-4 sm:p-5" aria-labelledby="annual-reserve">
+    {!masked && !loadError && settingsReady && <section className="dp-panel space-y-4 p-4 sm:p-5" data-private aria-labelledby="annual-reserve">
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <div><h2 id="annual-reserve" className="dp-panel-title">Réserves 2027</h2>
-          <p className="mt-1 text-xs text-[var(--dp-muted)]">Budget à couvrir : <strong>{euro(tracked.target)}</strong> · CA non affecté : {euro(tracked.unallocated)}</p></div>
+        <div><h2 id="annual-reserve" className="dp-panel-title">Répartition des réserves</h2>
+          <p className="mt-1 text-xs text-[var(--dp-muted)]">IS provisionné <strong>{euro(tracked.provision)}</strong> · Reste fiscal {euro(tracked.taxGap)} · Non affecté {euro(tracked.unallocated)}</p></div>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         {tracked.groups.map((group, index) => {
@@ -207,7 +229,7 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError, hiwa
       </div>
       {saveError && <p role="alert" className="text-sm">Impossible d’enregistrer sur cet appareil.</p>}
       <p className="text-xs text-[var(--dp-muted)]">La jauge montre l’argent affecté moins tes dépenses saisies. Clôturer ramène la réserve à zéro et réaffecte le solde non dépensé ; décoche pour rouvrir. Aucun paiement, aucune écriture comptable. Saisie enregistrée sur ce navigateur.</p>
-      <p className="text-xs text-[var(--dp-muted)]">TVA, dettes des exercices précédents et provision d’IS à garder à part. La marge de trésorerie n’est pas une charge fiscale déductible.</p>
+      <p className="text-xs text-[var(--dp-muted)]">Les dettes antérieures restent à vérifier séparément. La marge de trésorerie n’est pas une charge fiscale déductible.</p>
     </section>}
 
     <div className="grid gap-4 xl:grid-cols-3">
@@ -240,8 +262,8 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError, hiwa
       </Step>
       <Step index="03" title="Ce que dégage l’activité" icon={<ListChecks size={20} />}>
         <p className="text-xl font-semibold tabular-nums" data-testid="sasu-is-net">{fmt.signedEuro(plan.afterIs)} <span className="text-sm font-normal text-[var(--dp-muted)]">après IS estimé</span></p>
-        <Lines rows={[["Solde après les provisions", fmt.signedEuro(plan.surplus)], ["IS simulé", euro(plan.tax)], ["Net dividendes illustratif", resultIsTentative ? "À confirmer" : euro(plan.netIllustrative)]]} />
-        <p className="text-xs leading-relaxed text-[var(--dp-muted)]">Simulation avec les charges de l’année, pas un résultat comptable arrêté. Le net dividendes applique un PFU indicatif de 31,4 %, avant réserve légale et sous réserve de bénéfice distribuable, d’approbation des comptes et de trésorerie. Aucun virement n’est déclenché.</p>
+        <Lines rows={[["Solde après les provisions", fmt.signedEuro(plan.surplus)], ["Réintégrations", euro(effective.reintegrations ?? 0)], ["Bénéfice imposable estimé", euro(plan.taxable)], ["IS simulé", euro(plan.tax)], ["Net dividendes illustratif", resultIsTentative ? "À confirmer" : euro(plan.netIllustrative)]]} />
+        <p className="text-xs leading-relaxed text-[var(--dp-muted)]">Projection annuelle à confirmer pour 2027. Les enveloppes supposent des charges engagées et déductibles, hors TVA récupérable à réintégrer si nécessaire. Le net dividendes applique un PFU indicatif de 31,4 %, avant réserve légale et sous réserve de bénéfice distribuable, d’approbation des comptes et de trésorerie. Aucun virement n’est déclenché.</p>
       </Step>
     </div>
 
@@ -291,7 +313,7 @@ export function SasuIsSection({ transactions, ownerId, demoMode, loadError, hiwa
           </label>;
         })}
         <label className="flex items-start gap-2 text-sm sm:col-span-2"><input className="mt-1 size-4 accent-[var(--dp-accent)]" type="checkbox" checked={settings.reducedIs} onChange={e => updateSettings({ reducedIs: e.target.checked })} />
-          <span>Appliquer le taux réduit d’IS (15 % jusqu’à 42 500 €) si les conditions sont remplies. Sinon, 25 %.<br /><a className="underline" href="https://entreprendre.service-public.gouv.fr/vosdroits/F23575">Conditions officielles</a></span>
+          <span>Appliquer le taux réduit d’IS (15 % jusqu’à 42 500 €) puis 25 % au-delà. Je confirme un CA HT ≤ 10 M€, un capital entièrement libéré et détenu à au moins 75 % par des personnes physiques ou via des sociétés éligibles. Sinon, 25 % dès le premier euro.<br /><a className="underline" href="https://entreprendre.service-public.gouv.fr/vosdroits/F23575">Conditions officielles</a></span>
         </label>
       </fieldset>}
     </details>
