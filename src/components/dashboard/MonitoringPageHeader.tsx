@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { Activity, ArrowLeftRight, ArrowUpRight, FlaskConical, LayoutDashboard, LockKeyhole } from "lucide-react";
+import { Activity, ArrowUpRight, FlaskConical, Landmark, LockKeyhole } from "lucide-react";
 import { useOptionalDashboardSection } from "./DashboardSectionContext";
 import { MonitoringNavLink } from "./DashboardFloatingDock";
 
@@ -37,9 +36,6 @@ export function MonitoringPageHeader({ demoMode, lmnp, controls }: { demoMode: b
         </div>
 
         <div className="dp-topbar-controls">
-          <Link className="dp-workspace-selector" href="/espaces" prefetch={false} aria-label="Changer d’espace" title="Changer d’espace">
-            <ArrowLeftRight size={17} aria-hidden="true" /><span>Espaces</span>
-          </Link>
           {controls}
         </div>
       </div>
@@ -51,8 +47,8 @@ export function MonitoringPageHeader({ demoMode, lmnp, controls }: { demoMode: b
         <div className="dp-page-actions">
           <span className="dp-status" data-demo={demoMode}><StatusIcon size={15} aria-hidden="true" />{demoMode ? "Données fictives" : "Espace privé"}</span>
           {section === "full" ? (
-            <MonitoringNavLink className="dp-command" href="/dashboard?section=activite">
-              <LayoutDashboard size={16} aria-hidden="true" /><span>Voir l’activité</span><ArrowUpRight size={14} aria-hidden="true" />
+            <MonitoringNavLink className="dp-command" href="/dashboard?section=sasu-is">
+              <Landmark size={16} aria-hidden="true" /><span>IS & réserves</span><ArrowUpRight size={14} aria-hidden="true" />
             </MonitoringNavLink>
           ) : null}
         </div>

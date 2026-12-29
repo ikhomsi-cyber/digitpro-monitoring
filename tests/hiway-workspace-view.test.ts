@@ -3,11 +3,11 @@ import { DEFAULT_AUTH_REDIRECT, getSafeAuthRedirect } from "@/lib/auth-redirect"
 import { getHiwaySection, getHiwayYear, hiwayHref } from "@/lib/hiway-workspace-view";
 
 describe("choix d’espace Hiway et DigitPro", () => {
-  it("ouvre le choix d’espace après connexion et conserve un accès direct autorisé", () => {
-    expect(DEFAULT_AUTH_REDIRECT).toBe("/espaces");
+  it("ouvre DigitPro après connexion et conserve un accès direct autorisé", () => {
+    expect(DEFAULT_AUTH_REDIRECT).toBe("/dashboard");
     expect(getSafeAuthRedirect("/hiway?section=factures&year=2026")).toBe("/hiway?section=factures&year=2026");
     expect(getSafeAuthRedirect("/dashboard?section=sasu-is")).toBe("/dashboard?section=sasu-is");
-    expect(getSafeAuthRedirect("/login")).toBe("/espaces");
+    expect(getSafeAuthRedirect("/login")).toBe("/dashboard");
   });
 
   it("normalise les demandes inconnues sans rediriger en dehors de DigitPro", () => {

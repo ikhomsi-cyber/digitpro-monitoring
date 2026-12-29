@@ -38,9 +38,9 @@ import { SectionThemeSync } from "@/components/dashboard/SectionThemeSync";
 import { PullToRefreshIndicator } from "@/components/categorisation/PullToRefreshIndicator";
 import { useDashboardRemoteRefresh } from "@/hooks/useDashboardRemoteRefresh";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
-import { DashboardPremiumHero } from "@/components/dashboard/DashboardPremiumHero";
-import { BncPaymentHistoryCard } from "@/components/dashboard/BncPaymentHistoryCard";
-import { CsgHistoryCard } from "@/components/dashboard/CsgHistoryCard";
+
+
+
 import { RevolutBalanceHero } from "@/components/dashboard/RevolutBalanceHero";
 import {
   PersonalExpensesInsightCard,
@@ -143,8 +143,28 @@ function lazySectionMountKey(section: DashboardSection): LazyDashboardSectionKey
   return section;
 }
 
+const DashboardPremiumHero = dynamic(() => import("@/components/dashboard/DashboardPremiumHero").then(m => m.DashboardPremiumHero));
+const BncPaymentHistoryCard = dynamic(() => import("@/components/dashboard/BncPaymentHistoryCard").then(m => m.BncPaymentHistoryCard));
+const CsgHistoryCard = dynamic(() => import("@/components/dashboard/CsgHistoryCard").then(m => m.CsgHistoryCard));
 const RevenueMiniChart = dynamic(() => import("@/components/charts/RevenueMiniChart").then((mod) => mod.RevenueMiniChart));
 const ExpenseTotalMiniChart = dynamic(() => import("@/components/charts/ExpenseTotalMiniChart").then((mod) => mod.ExpenseTotalMiniChart));
+
+function DeferredPanels({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!ref.current || !window.IntersectionObserver) { setVisible(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        observer.disconnect();
+        setVisible(true);
+      }
+    }, { rootMargin: "480px" });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={ref} className="space-y-4">{visible ? children : <div aria-hidden className="dp-panel min-h-64" />}</div>;
+}
 
 const OverviewRevenueAllocation = dynamic(
   () => import("@/components/dashboard/RevenueAllocationChart").then((m) => m.OverviewRevenueAllocation)
@@ -269,6 +289,15 @@ export function DashboardClient({
   const router = useRouter();
   const pathname = usePathname();
   const { section: dashboardSection, searchParams } = useDashboardSection();
+  const [isYear, setIsYear] = useState(false);
+  useEffect(() => {
+    const year = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", year: "numeric" });
+    const check = () => setIsYear(year.format(new Date()) === "2027");
+    check();
+    const timer = window.setInterval(check, 60_000);
+    document.addEventListener("visibilitychange", check);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", check); };
+  }, []);
   const [loadPiloteData] = useState(() => createPiloteLoader());
   const [mountedSections, setMountedSections] = useState<Set<LazyDashboardSectionKey>>(() =>
     new Set([lazySectionMountKey(dashboardSection)])
@@ -1088,23 +1117,21 @@ export function DashboardClient({
       <div className={clsx("w-full", dashboardSectionStack)}>
       {mountedSections.has("full") ? (
       <div
-        className={clsx(dashboardSection !== "full" && "hidden", "dp-overview-grid")}
+        className={clsx(dashboardSection !== "full" && "hidden", "dp-overview-grid space-y-4")}
         aria-hidden={dashboardSection !== "full"}
       >
-        <div className="dp-hiway-recap">
-          <h2 className="dp-hiway-recap-title">Récapitulatif</h2>
-            <div className="dp-financial-grid">
-              <RevolutBalanceHero stats={displayHeroStats} statsReady={heroStatsReady && (demoMode || hiwayInvoicesState.invoices !== null)} />
-              <TaxLiabilityCard
+        {isYear && dashboardSection === "full" && <SasuIsSection compact hiwayIk={hiwayIk} transactions={transactions} ownerId={ownerId} demoMode={demoMode} loadError={loadError} />}
+        <div className="dp-financial-grid">
+              <RevolutBalanceHero isYear={isYear} stats={displayHeroStats} statsReady={heroStatsReady && (demoMode || hiwayInvoicesState.invoices !== null)} />
+              <TaxLiabilityCard isYear={isYear}
                 cashEur={displayHeroStats.soldeQontoEur}
                 vatEur={displayHeroStats.detteTvaDepuisDebutEur}
                 csg172Eur={displayHeroStats.csgComparaison172Eur}
                 statsReady={heroStatsReady && (demoMode || hiwayInvoicesState.invoices !== null)}
                 formatEuro={fmt.euroExact}
               />
-            </div>
         </div>
-        <div className="dp-hiway-content">
+        <div className="space-y-4">
             <section aria-labelledby="dp-monthly-view">
               <div className="dp-section-heading"><p>ANALYSE</p><h2 id="dp-monthly-view">Le mois en un coup d’œil</h2></div>
               <RevolutInsightsSection
@@ -1114,6 +1141,7 @@ export function DashboardClient({
                 onMonthChange={setOverviewMonthKey}
               />
             </section>
+            <DeferredPanels>
             <div className="dp-section-heading"><p>PILOTAGE</p><h2>Répartition et prévision</h2></div>
             <div className="dp-financial-grid dp-financial-grid-equal">
               {dashboardSection === "full" ? (
@@ -1132,6 +1160,7 @@ export function DashboardClient({
               <BncPaymentHistoryCard transactions={transactions} />
               <CsgHistoryCard transactions={transactions} stats={displayHeroStats} />
             </div>
+            </DeferredPanels>
         </div>
       </div>
       ) : null}

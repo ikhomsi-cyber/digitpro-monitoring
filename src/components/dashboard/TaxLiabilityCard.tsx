@@ -11,6 +11,7 @@ import {
 import { dashboardInsightCard } from "@/lib/dashboard-surfaces";
 
 type Props = {
+  isYear?: boolean;
   cashEur: number | null;
   vatEur: number;
   csg172Eur: number;
@@ -38,6 +39,7 @@ const COVERAGE_STYLES: Record<TaxLiabilityCoverageTone, { bar: string; label: st
 };
 
 export function TaxLiabilityCard({
+  isYear = false,
   cashEur,
   vatEur,
   csg172Eur,
@@ -59,7 +61,7 @@ export function TaxLiabilityCard({
     <section className={clsx(dashboardInsightCard, "dp-tax")} aria-labelledby="dp-tax-heading">
       <div className="dp-tax-heading">
         <span className="dp-tax-icon"><Landmark size={18} aria-hidden="true" /></span>
-        <h2 id="dp-tax-heading" className="dp-panel-title">Dettes fiscales</h2>
+        <h2 id="dp-tax-heading" className="dp-panel-title">{isYear ? "Scénario TVA et CSG · hors IS" : "Dettes fiscales"}</h2>
       </div>
       <div className="dp-tax-total">
         <p className="tabular-nums" aria-busy={!statsReady}>

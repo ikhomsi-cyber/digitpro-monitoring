@@ -1,22 +1,12 @@
 import { DARK_MODE_LOCAL_STORAGE_KEY } from "./dark-mode-flag";
 
 export const APP_COLOR_THEME_STORAGE_KEY = "digitpro-color-theme";
-export const APP_DESIGN_MODE_STORAGE_KEY = "digitpro-design-mode";
-export const HIWAY_LIGHT_BACKGROUND = "#F9F8FD";
-export const HIWAY_DARK_BACKGROUND = "#24202B";
-
-export type AppDesignMode = "digitpro" | "hiway-clone";
-
-export function parseAppDesignMode(value: string | null | undefined): AppDesignMode {
-  return value === "hiway-clone" ? value : "digitpro";
-}
-
 export const APP_COLOR_THEMES = [
   {
     id: "emerald",
     label: "Émeraude",
-    description: "Signature DigitPro",
-    swatch: "#34d399"
+    description: "Bleu nuit et touches de menthe",
+    swatch: "#65d9c7"
   },
   {
     id: "sapphire",
@@ -67,7 +57,7 @@ export type AppColorTheme = (typeof APP_COLOR_THEMES)[number]["id"];
 export const DEFAULT_APP_COLOR_THEME: AppColorTheme = "emerald";
 
 const APP_THEME_COLOR_VALUES: Record<AppColorTheme, { light: string; darkBackground: string; darkChrome: string }> = {
-  emerald: { light: "#EDF7F2", darkBackground: "#0B211A", darkChrome: "#124633" },
+  emerald: { light: "#F5F7FB", darkBackground: "#0B111C", darkChrome: "#17243A" },
   sapphire: { light: "#F5F7FF", darkBackground: "#07152f", darkChrome: "#123f7a" },
   amethyst: { light: "#F8F5FF", darkBackground: "#1c1033", darkChrome: "#4c277a" },
   coral: { light: "#FFF6F5", darkBackground: "#2a1119", darkChrome: "#74293d" },
@@ -93,10 +83,6 @@ export function appThemeBackgroundColor(theme: AppColorTheme, dark: boolean): st
   return dark ? palette.darkBackground : palette.light;
 }
 
-export function hiwayBackgroundColor(dark: boolean): string {
-  return dark ? HIWAY_DARK_BACKGROUND : HIWAY_LIGHT_BACKGROUND;
-}
-
 /** Same palette and preference rules at first paint and after a settings change. */
 export const APP_APPEARANCE_BOOTSTRAP = `try {
   var root = document.documentElement;
@@ -108,22 +94,19 @@ export const APP_APPEARANCE_BOOTSTRAP = `try {
   if (!Object.prototype.hasOwnProperty.call(themes, id)) id = ${JSON.stringify(DEFAULT_APP_COLOR_THEME)};
   var savedDark = read(${JSON.stringify(DARK_MODE_LOCAL_STORAGE_KEY)});
   var preferredDark = savedDark === null ? monitoring : savedDark === '1';
-  var design = read(${JSON.stringify(APP_DESIGN_MODE_STORAGE_KEY)}) === 'hiway-clone' ? 'hiway-clone' : 'digitpro';
   var dark = preferredDark;
-  var hiway = dark ? ${JSON.stringify(HIWAY_DARK_BACKGROUND)} : ${JSON.stringify(HIWAY_LIGHT_BACKGROUND)};
   var palette = themes[id];
   root.dataset.colorTheme = id;
-  root.dataset.designMode = design;
   root.dataset.preferredDark = preferredDark ? '1' : '0';
   root.classList.toggle('dark', dark);
   root.classList.toggle('privacy-blur', read('privacyBlur') === '1');
   root.style.colorScheme = dark ? 'dark' : 'light';
-  root.style.backgroundColor = design === 'hiway-clone' ? hiway : (dark ? palette.darkBackground : palette.light);
+  root.style.backgroundColor = (dark ? palette.darkBackground : palette.light);
   var meta = document.querySelector('meta[name="theme-color"]');
   if (!meta) {
     meta = document.createElement('meta');
     meta.setAttribute('name', 'theme-color');
     document.head.appendChild(meta);
   }
-  meta.setAttribute('content', design === 'hiway-clone' ? hiway : (dark ? palette.darkChrome : palette.light));
+  meta.setAttribute('content', (dark ? palette.darkChrome : palette.light));
 } catch {}`;

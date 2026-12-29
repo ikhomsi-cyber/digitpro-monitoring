@@ -2,7 +2,7 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useRef, type ComponentProps, type MouseEvent } from "react";
+import { useEffect, useRef, type ComponentProps, type MouseEvent } from "react";
 import {
   Activity, Building2, CircleEllipsis, CreditCard, House, Landmark, LoaderCircle,
   Navigation, Settings, ShoppingBasket, Sparkles, TrendingUp, Wallet, type LucideIcon
@@ -73,8 +73,15 @@ function NavigationItem({
 }: {
   item: Destination; active: boolean; short?: boolean; onClick?: () => void;
 }) {
+  const warm = () => {
+    if (item.key === "sasu-is") void import("./SasuIsSection").catch(() => {});
+    if (item.key === "pilote") void import("./PiloteSection").catch(() => {});
+    if (item.key === "activite") void import("./BillableDaysCalendarBlock").catch(() => {});
+    if (item.key === "valeur") void import("./ValeurReelleClient").catch(() => {});
+  };
   return (
     <MonitoringNavLink
+      onPointerEnter={warm} onFocus={warm}
       href={item.href}
       className="dp-nav-link"
       aria-current={active ? "page" : undefined}
@@ -97,9 +104,22 @@ function DestinationIcon({ icon: Icon, size, active }: { icon: LucideIcon; size:
 export function DashboardFloatingDock() {
   const active = useActiveDestination();
   const menu = useRef<HTMLDetailsElement>(null);
+  const index = primary.findIndex(item => item.key === active);
+  useEffect(() => {
+    const dismiss = (event: Event) => {
+      if (menu.current?.open && !menu.current.contains(event.target as Node)) menu.current.open = false;
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, []);
   const closeMenu = () => { if (menu.current) menu.current.open = false; };
   return (
     <nav className="dp-floating-dock" aria-label="Navigation principale">
+      <span className="dp-lens" aria-hidden style={{ transform: `translateX(${(index < 0 ? 4 : index) * 100}%)` }} />
       {primary.map(item => (
         <NavigationItem key={item.key} item={item} active={active === item.key} short onClick={closeMenu} />
       ))}
@@ -114,7 +134,10 @@ export function DashboardFloatingDock() {
           <span>Plus</span>
         </summary>
         <div className="dp-more-panel">
-          <p>Explorer DigitPro</p>
+          <div className="dp-sheet-heading"><strong>Explorer</strong><button type="button" onClick={() => {
+            closeMenu();
+            menu.current?.querySelector("summary")?.focus();
+          }}>Fermer</button></div>
           <div className="dp-more-groups">
             {menuGroups.map(group => (
               <div key={group.label} role="group" aria-label={group.label} className="dp-more-group">
