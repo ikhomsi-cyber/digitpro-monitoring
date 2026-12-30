@@ -19,6 +19,7 @@ import { resolveNdfRejectionCategory } from "@/lib/categorisation-candidates";
 import { NDF_DIGITPRO_CATEGORY } from "@/lib/ndf-digitpro";
 import { clsx } from "clsx";
 import type { LucideIcon } from "lucide-react";
+import { DashboardQuickAccess } from "@/components/dashboard/DashboardQuickAccess";
 import {
   CalendarClock,
   ChevronDown,
@@ -1120,8 +1121,7 @@ export function DashboardClient({
         className={clsx(dashboardSection !== "full" && "hidden", "dp-overview-grid space-y-4")}
         aria-hidden={dashboardSection !== "full"}
       >
-        {isYear && dashboardSection === "full" && <SasuIsSection compact hiwayIk={hiwayIk} transactions={transactions} ownerId={ownerId} demoMode={demoMode} loadError={loadError} />}
-        <div className="dp-financial-grid">
+        <div className="dp-financial-grid dp-opening-grid">
               <RevolutBalanceHero isYear={isYear} stats={displayHeroStats} statsReady={heroStatsReady && (demoMode || hiwayInvoicesState.invoices !== null)} />
               <TaxLiabilityCard isYear={isYear}
                 cashEur={displayHeroStats.soldeQontoEur}
@@ -1130,7 +1130,9 @@ export function DashboardClient({
                 statsReady={heroStatsReady && (demoMode || hiwayInvoicesState.invoices !== null)}
                 formatEuro={fmt.euroExact}
               />
+              <DashboardQuickAccess />
         </div>
+        {isYear && dashboardSection === "full" && <SasuIsSection compact hiwayIk={hiwayIk} transactions={transactions} ownerId={ownerId} demoMode={demoMode} loadError={loadError} />}
         <div className="space-y-4">
             <section aria-labelledby="dp-monthly-view">
               <div className="dp-section-heading"><p>ANALYSE</p><h2 id="dp-monthly-view">Le mois en un coup d’œil</h2></div>

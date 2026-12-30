@@ -26,11 +26,11 @@ export function RevolutBalanceHero({
       <div className="dp-cash-body">
         <div className="dp-cash-label">
           <span className="dp-cash-icon"><Wallet size={19} aria-hidden="true" /></span>
-          <h2 id="dp-cash-heading">Trésorerie disponible</h2>
+          <h2 id="dp-cash-heading">Trésorerie en compte</h2>
         </div>
         <p className="dp-cash-amount">{cashEur == null ? "—" : fmt.euro(cashEur)}</p>
         <div className="dp-cash-caption">
-          <span><span aria-hidden="true" /> Compte professionnel</span><span>EUR</span>
+          <span><span aria-hidden="true" /> Solde du compte professionnel</span><span>EUR</span>
         </div>
       </div>
       <dl className="dp-cash-breakdown">

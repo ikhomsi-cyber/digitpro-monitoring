@@ -118,6 +118,22 @@ export function DashboardFloatingDock() {
   }, []);
   const closeMenu = () => { if (menu.current) menu.current.open = false; };
   return (
+    <>
+    <aside className="dp-desktop-sidebar" aria-label="Espace DigitPro">
+      <MonitoringNavLink href="/dashboard" className="dp-sidebar-brand">
+        <span className="dp-brand-mark"><Activity size={21} aria-hidden="true" /></span>
+        <span><strong>DigitPro<span>.</span></strong><small>MONITORING</small></span>
+      </MonitoringNavLink>
+      <nav aria-label="Navigation principale sur ordinateur" className="dp-sidebar-groups">
+        {[{ label: "Professionnel", items: professional }, { label: "Personnel", items: personal }, { label: "Outils", items: tools }].map(group => (
+          <div className="dp-sidebar-group" key={group.label} role="group" aria-label={group.label}>
+            <p>{group.label}</p>
+            {group.items.map(item => <NavigationItem key={item.key} item={item} active={active === item.key} />)}
+          </div>
+        ))}
+      </nav>
+      <div className="dp-sidebar-footer"><span className="dp-sidebar-dot" aria-hidden="true" /> DigitPro Consulting</div>
+    </aside>
     <nav className="dp-floating-dock" aria-label="Navigation principale">
       <span className="dp-lens" aria-hidden style={{ transform: `translateX(${(index < 0 ? 4 : index) * 100}%)` }} />
       {primary.map(item => (
@@ -151,5 +167,6 @@ export function DashboardFloatingDock() {
         </div>
       </details>
     </nav>
+    </>
   );
 }
