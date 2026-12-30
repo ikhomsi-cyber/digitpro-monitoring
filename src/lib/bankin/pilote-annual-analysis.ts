@@ -1,4 +1,4 @@
-import { buildPiloteCompensations, buildPiloteYear, filterPiloteExpenses, type PiloteMonth, type PiloteExpenseView } from "../pilote";
+import { buildPiloteCompensations, piloteCompensationFamily, buildPiloteYear, filterPiloteExpenses, type PiloteMonth, type PiloteExpenseView } from "../pilote";
 
 export const annualBudgetViews = [
   { key: "essential", name: "Essentiel", icon: "🏠" },
@@ -16,7 +16,8 @@ function summarize(period: PiloteMonth, sourceMonths: PiloteMonth[]) {
   const byView = Object.fromEntries(annualBudgetViews.map(view => [view.key,filterPiloteExpenses(period,view.key).expenses])) as Record<PiloteExpenseView, number>;
   const withoutSavings = annualBudgetViews.filter(view=>view.key!=="savings").reduce((sum,view)=>sum+cents(byView[view.key]),0)/100;
   const families = buildPiloteCompensations(essential,sourceMonths);
-  return { income:period.income, essential:essential.expenses, essentialNet:difference(period.income,essential.expenses), withoutSavings, savings:byView.savings, byView,families };
+  const essentialLines=essential.categories.flatMap(parent=>parent.children.map(sub=>({parent:parent.name,name:sub.name,expenses:sub.expenses,family:piloteCompensationFamily(parent.name,sub.name,false)})));
+  return { essentialLines, income:period.income, essential:essential.expenses, essentialNet:difference(period.income,essential.expenses), withoutSavings, savings:byView.savings, byView,families };
 }
 
 /** The month aggregates have already applied the original Bankin reporting

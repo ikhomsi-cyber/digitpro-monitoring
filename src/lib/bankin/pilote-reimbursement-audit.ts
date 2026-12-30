@@ -1,5 +1,6 @@
 import { isPiloteReportRow, type BankinPiloteRow } from "../pilote";
 import { confirmedDecemberReimbursementDuplicates, confirmedNovemberIkDuplicate, confirmedNovemberNdfDuplicate } from "./confirmed-duplicates";
+import { reconcileBudgetExpenses } from "./budget-expense-reconciliation";
 import { reimbursementAliasKey, reimbursementLabel } from "./reimbursement-reconciliation";
 
 export type PiloteReimbursementAudit = {
@@ -9,6 +10,9 @@ export type PiloteReimbursementAudit = {
   correctedNdfCount: number;
   correctedNdfEur: number;
   ambiguousGroups: number;
+  correctedExpenseCount?: number;
+  correctedExpenseEur?: number;
+  ambiguousExpenseGroups?: number;
 }[];
 
 /** Only counts and amounts leave the server; no raw labels, account hashes,
@@ -21,7 +25,7 @@ export function buildPiloteReimbursementAudit(rows: BankinPiloteRow[]): PiloteRe
   const getMonth=(month:string)=>{
     const existing=months.get(month);
     if(existing)return existing;
-    const next={month,correctedIkCount:0,correctedIkEur:0,correctedNdfCount:0,correctedNdfEur:0,ambiguousGroups:0};
+    const next:PiloteReimbursementAudit[number]={month,correctedIkCount:0,correctedIkEur:0,correctedNdfCount:0,correctedNdfEur:0,ambiguousGroups:0};
     months.set(month,next);
     return next;
   };
@@ -30,6 +34,16 @@ export function buildPiloteReimbursementAudit(rows: BankinPiloteRow[]): PiloteRe
     const isIk=/\bik\b/i.test(row.subCategory);
     if (isIk) {m.correctedIkCount++;m.correctedIkEur+=Math.round(row.amount*100);}
     else {m.correctedNdfCount++;m.correctedNdfEur+=Math.round(row.amount*100);}
+  }
+  const expenses=reconcileBudgetExpenses(eligible);
+  for(const row of expenses.exclusions){
+    const m=getMonth(row.date.slice(0,7));
+    m.correctedExpenseCount=(m.correctedExpenseCount??0)+1;
+    m.correctedExpenseEur=(m.correctedExpenseEur??0)-Math.round(row.amount*100);
+  }
+  for(const group of expenses.ambiguous){
+    const m=getMonth(group.month);
+    m.ambiguousExpenseGroups=(m.ambiguousExpenseGroups??0)+1;
   }
   const groups=new Map<string,{generic:BankinPiloteRow[];identified:BankinPiloteRow[]}>();
   for (const row of eligible) {
@@ -48,5 +62,5 @@ export function buildPiloteReimbursementAudit(rows: BankinPiloteRow[]): PiloteRe
       return !a||!b||a===b;
     })))getMonth(key.slice(0,7)).ambiguousGroups++;
   }
-  return [...months.values()].sort((a,b)=>a.month.localeCompare(b.month)).map(m=>({...m,correctedIkEur:m.correctedIkEur/100,correctedNdfEur:m.correctedNdfEur/100}));
+  return [...months.values()].sort((a,b)=>a.month.localeCompare(b.month)).map(m=>({...m,correctedIkEur:m.correctedIkEur/100,correctedNdfEur:m.correctedNdfEur/100,...(m.correctedExpenseEur!==undefined?{correctedExpenseEur:m.correctedExpenseEur/100}:{})}));
 }

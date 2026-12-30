@@ -20,6 +20,9 @@ export function PiloteAnnualAnalysis({months,year,expanded,reimbursementAudit}:{
   const correctedCount=yearAudit.reduce((n,m)=>n+m.correctedIkCount+m.correctedNdfCount,0);
   const correctedAmount=yearAudit.reduce((n,m)=>n+Math.round(m.correctedIkEur*100)+Math.round(m.correctedNdfEur*100),0)/100;
   const ambiguous=yearAudit.reduce((n,m)=>n+m.ambiguousGroups,0);
+  const correctedDebits=yearAudit.reduce((n,m)=>n+(m.correctedExpenseCount??0),0);
+  const correctedDebitAmount=yearAudit.reduce((n,m)=>n+Math.round((m.correctedExpenseEur??0)*100),0)/100;
+  const ambiguousDebits=yearAudit.reduce((n,m)=>n+(m.ambiguousExpenseGroups??0),0);
   const money=fmt.euroExact;
   const signed=fmt.signedEuro;
   const netTone=(value:number)=>value>=0?"text-emerald-700 dark:text-emerald-300":"text-rose-700 dark:text-rose-300";
@@ -56,12 +59,27 @@ export function PiloteAnnualAnalysis({months,year,expanded,reimbursementAudit}:{
         <h3 className="text-sm font-semibold">Contrôle des remboursements</h3>
         <p className="mt-1 text-xs text-[var(--dp-muted)]">{correctedCount>0?<>{fmt.int(correctedCount)} doubles crédits confirmés écartés du bilan · {money(correctedAmount)}. Les lignes originales restent conservées.</>:"Aucun double crédit confirmé à écarter sur cette année."}</p>
         <p className={`mt-1 text-xs ${ambiguous?"text-amber-700 dark:text-amber-300":"text-[var(--dp-muted)]"}`}>{ambiguous>0?`${fmt.int(ambiguous)} rapprochement(s) de libellés à vérifier, non déduits automatiquement.`:"Aucun rapprochement ambigu de libellés IK/NDF détecté."}</p>
+        <p className="mt-1 text-xs text-[var(--dp-muted)]">{correctedDebits? `${fmt.int(correctedDebits)} doubles débits rapprochés des exports Bankin · ${money(correctedDebitAmount)} écartés du bilan.`:"Aucun double débit vérifié à écarter."}</p>
+        {ambiguousDebits>0&&<p className="mt-1 text-xs text-amber-700 dark:text-amber-300">{fmt.int(ambiguousDebits)} rapprochement(s) de dépenses incertain(s) : conservés dans le bilan.</p>}
         <p className="mt-1 text-[11px] text-[var(--dp-muted)]">Contrôle Bankin et corrections confirmées ; ne vaut pas rapprochement direct avec Qonto.</p>
       </div></div>
       {correctedCount>0&&<dl className="mt-3 divide-y divide-[var(--dp-line)]">
         {yearAudit.filter(m=>m.correctedIkCount+m.correctedNdfCount>0).map(m=><div key={m.month} className="flex flex-wrap justify-between gap-1 py-2 text-xs"><dt className="capitalize text-[var(--dp-muted)]">{monthName(m.month)}</dt><dd className="font-medium tabular-nums">IK {money(m.correctedIkEur)} · NDF {money(m.correctedNdfEur)}</dd></div>)}
       </dl>}
     </div>}
+    <details open={expanded} className="group rounded-xl border border-[var(--dp-line)]">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 font-semibold text-sm"><span>🚗 Transport courant et courses</span><ChevronDown size={18} className="shrink-0 group-open:rotate-180" aria-hidden="true"/></summary>
+      <div className="px-3 pb-3 space-y-3">
+        {current.families.filter(f=>f.id==="transport"||f.id==="food").map(f=><div key={f.id}>
+          <div className="flex flex-wrap justify-between gap-2 text-sm"><span className="font-semibold">{familyIcons[f.id]} {f.name}</span><span className="font-semibold tabular-nums">{money(f.expenses)}</span></div>
+          <p className="text-xs text-[var(--dp-muted)]">{f.source} · {money(f.income)} reçus · {signed(f.balance)} de solde</p>
+          <dl className="mt-1 divide-y divide-[var(--dp-line)]">
+            {current.essentialLines.filter(line=>line.family===f.id).map(line=><div key={line.parent+"|"+line.name} className="flex justify-between gap-3 py-1.5 text-xs"><dt>{line.name}</dt><dd className="shrink-0 tabular-nums font-medium">{money(line.expenses)}</dd></div>)}
+          </dl>
+        </div>)}
+        <p className="text-xs text-[var(--dp-muted)]">Les billets d’avion et le transport en vacances sont dans Voyages ; les avances carrosserie et les restaurants personnels sont isolés des dépenses courantes.</p>
+      </div>
+    </details>
     <details open={expanded} className="group rounded-xl border border-[var(--dp-line)]">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 font-semibold text-sm"><span>Comparer les dépenses par poste</span><ChevronDown size={18} className="shrink-0 group-open:rotate-180" aria-hidden="true"/></summary>
       <div className="px-3 pb-3 space-y-2">
