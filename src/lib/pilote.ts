@@ -33,6 +33,15 @@ export function piloteReportingCategories(row: BankinPiloteRow): {parent: string
     const label=sourceName(row.label??"");
     if(/\bsekkat meryeme\b|\bmeryeme sekkat\b/.test(label))return {parent:row.parentCategory,sub:"Meryeme"};
     if(/\bprime parrainage\b/.test(label))return {parent:row.parentCategory,sub:"Prime parrainage"};
+    // The audited historical exports carry named senders which the earlier
+    // stored records did not retain. These exact historical credit amounts
+    // were verified against the source export and live monthly aggregates.
+    // Avoid a blanket Extra mapping (September also contains a referral).
+    const historical=[
+      {month:"2026-09",amount:40000}, {month:"2026-10",amount:50000},
+      {month:"2026-10",amount:10000}
+    ];
+    if(historical.some(r=>row.date.startsWith(r.month+"-")&&cents(row.amount)===r.amount))return {parent:row.parentCategory,sub:"Meryeme"};
     if(!label&&row.date.startsWith("2026-11-")&&cents(row.amount)===40000)return {parent:row.parentCategory,sub:"Meryeme"};
   }
   const correctedTransport=correctedTransportSubcategory(row);

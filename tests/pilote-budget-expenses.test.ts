@@ -49,3 +49,17 @@ describe("Budget expense reconciliation",()=>{
    expect(buildPiloteMonths([a,b])[0].expenses).toBe(258);
  });
 });
+it("restores only the source-reconciled historical contributions with legacy incomplete labels",()=>{
+ const rows=[
+  row(1,"2026-09-14",400,"Entrées","Extra",{label:"Virement Instantane"}),
+  row(2,"2026-09-28",120,"Entrées","Extra",{label:"Virement Instantane"}),
+  row(3,"2026-10-02",500,"Entrées","Extra",{label:"Virement Instantane"}),
+  row(4,"2026-10-07",100,"Entrées","Extra",{label:"Virement Instantane"}),
+  row(5,"2026-11-02",400,"Entrées","Extra",{label:"Vir Inst Sekkat Meryeme"}),
+  row(6,"2026-12-12",500,"Entrées","Extra",{label:"Vir Inst Sekkat Meryeme"}),
+  row(7,"2026-10-28",100,"Entrées","Extra",{label:"Prime Parrainage"}),
+ ];
+ const months=buildPiloteMonths(rows).map(filterPiloteIncome);
+ expect(months.map(m=>m.income)).toEqual([400,600,400,500]);
+ expect(buildPiloteCompensations(buildPiloteYear(months,"2026")!,months).find(f=>f.id==="food")?.income).toBe(1900);
+});
