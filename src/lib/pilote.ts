@@ -1,5 +1,5 @@
-import {confirmedCarrefourPair,confirmedNovemberIkDuplicate,confirmedNovemberNdfDuplicate} from "./bankin/confirmed-duplicates";
-export type BankinPiloteRow = { sourceRow: number; identity?: string; label?: string; merchant?: string; date: string; amount: number; parentCategory: string; subCategory: string; hidden: boolean };
+import {confirmedCarrefourPair,confirmedNovemberIkDuplicate,confirmedNovemberNdfDuplicate,confirmedDecemberReimbursementDuplicates} from "./bankin/confirmed-duplicates";
+export type BankinPiloteRow = { sourceRow: number; identity?: string; reimbursementAlias?: string; label?: string; merchant?: string; date: string; amount: number; parentCategory: string; subCategory: string; hidden: boolean };
 
 export type PiloteGroup = { name: string; expenses: number; income: number; count: number; children: PiloteGroup[] };
 export type PiloteMonth = { month: string; expenses: number; income: number; balance: number; count: number; categories: PiloteGroup[]; incomeCategories: PiloteGroup[] };
@@ -67,7 +67,8 @@ export function filterPiloteReportRows(rows: BankinPiloteRow[]): BankinPiloteRow
  const duplicate=confirmedCarrefourPair(eligibleRows,eligibleRows);
  const ikDuplicate=confirmedNovemberIkDuplicate(eligibleRows);
  const ndfDuplicate=confirmedNovemberNdfDuplicate(eligibleRows);
- const eligible=eligibleRows.filter(row=>row!==duplicate?.old&&row!==ikDuplicate&&row!==ndfDuplicate);
+ const decemberDuplicates=new Set(confirmedDecemberReimbursementDuplicates(eligibleRows));
+ const eligible=eligibleRows.filter(row=>row!==duplicate?.old&&row!==ikDuplicate&&row!==ndfDuplicate&&!decemberDuplicates.has(row));
  const candidates=eligible.filter(row=>row.date.startsWith("2023-05-")&&row.amount>=2900&&row.amount<3000&&[row.parentCategory,row.subCategory].some(name=>["ndf digitpro","digitpro ndf"].includes(sourceName(name))));
  const confirmed=candidates.length===1?candidates[0]:null;
  return eligible.filter(row=>row!==confirmed);
