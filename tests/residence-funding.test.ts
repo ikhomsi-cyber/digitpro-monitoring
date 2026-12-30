@@ -25,6 +25,13 @@ describe("résidence principale – scénarios de financement",()=>{
   const invoices=[inv("F1001","2026-12-01",1000),inv("F1002","2026-12-28",3000),inv("F1003","2027-01-03",5000)];
   expect(buildResidenceFunding(ledger,invoices,12000,fixture.asOf)).toMatchObject({outstandingCount:2,outstandingHtEur:3500,outstandingTtcEur:4200,outstandingVatEur:700,extraAfterInvoicesEur:3500});
  });
+ it("exclut la facturation historique 2022 du rapprochement 17,2 %",()=>{
+  const ledger=[row("2023-paid","2023-02-01",12000),row("old2","2024-02-01",12000),row("old3","2025-02-01",12000)];
+  const invoices=[inv("F1002","2022-10-01",14820),inv("F1003","2023-01-01",10000),inv("F1049","2026-11-30",18800),inv("F1050","2026-12-28",20210)];
+  const result=buildResidenceFunding(ledger,invoices,120000,fixture.asOf);
+  expect(result).toMatchObject({outstandingCount:2,outstandingHtEur:39010,outstandingTtcEur:46812,outstandingVatEur:7802});
+  expect(result?.outstandingInvoices?.map(x=>x.reference)).toEqual(["F1049","F1050"]);
+ });
  it("ne remplace pas une facture inconnue ou un historique absent par zéro",()=>{
   expect(buildResidenceFunding([],[],12000,fixture.asOf)).toBeNull();
   expect(buildResidenceFunding([row("1","2026-12-01",1200)],null,12000,fixture.asOf)).toBeNull();

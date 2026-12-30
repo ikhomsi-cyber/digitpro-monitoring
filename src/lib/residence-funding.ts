@@ -3,7 +3,7 @@ import { computeDashboardHeroStats } from "./dashboard-hero-stats";
 import { withOutstandingInvoiceCsg } from "./dashboard-invoice-stats";
 import { outstandingHiwayInvoices } from "./hiway-invoice-aggregate";
 import type { DashboardTx } from "./dashboard-metrics";
-import type { HiwayInvoice } from "./gmail/hiway-invoice-parser";
+import { hiwayInvoiceReference, type HiwayInvoice } from "./gmail/hiway-invoice-parser";
 
 const money = (value: number) => Math.round(value * 100) / 100;
 export const RESIDENCE_RECOURSE_YEARS = [2023, 2024, 2025] as const;
@@ -16,6 +16,7 @@ export type ResidenceFunding = {
   outstandingVatEur: number;
   outstandingTtcEur: number;
   outstandingCount: number;
+  outstandingInvoices?: {reference: string | null; date: string; amountHt: number}[];
   transferableNowEur: number;
   transferableAfterInvoicesEur: number;
   extraAfterInvoicesEur: number;
@@ -65,12 +66,18 @@ export function buildResidenceFunding(transactions: DashboardTx[], invoices: Hiw
   const base = computeDashboardHeroStats(rows, now, {qontoLiveBalanceEur:cash});
   const stats = withOutstandingInvoiceCsg(base, issued, rows, now);
   if (stats.soldeQontoEur === null || !Number.isFinite(stats.soldeQontoEur)) return null;
-  const outstanding = outstandingHiwayInvoices(issued, rows, now);
+  // Identical scope to the dashboard's 17.2% provision: the prescribed 2022
+  // invoice history must not consume later receipts or create phantom receivables.
+  const outstanding = outstandingHiwayInvoices(
+    issued.filter(invoice => invoice.date >= "2023-01-01"),
+    rows.filter(transaction => transaction.date.slice(0,10) >= "2023-01-01"),
+    now
+  );
   const outstandingHtEur = money(outstanding.reduce((sum, invoice) => sum + invoice.amountHt, 0));
   const recourseYears = buildCsgHistory(rows, now)
     .filter(row => RESIDENCE_RECOURSE_YEARS.some(year => row.year === year) && rows.some(tx => tx.date.startsWith(String(row.year))))
     .map(({year, csg97Eur, csg172Eur, differenceEur}) => ({year, csg97Eur, csg172Eur, differenceEur}));
-  return calculateResidenceFunding({
+  const funding = calculateResidenceFunding({
     cashEur: stats.soldeQontoEur,
     csgReserveEur: stats.csgComparaison172Eur,
     vatReserveEur: stats.detteTvaDepuisDebutEur,
@@ -79,4 +86,9 @@ export function buildResidenceFunding(transactions: DashboardTx[], invoices: Hiw
     recourseYears,
     asOf
   });
+  return {...funding, outstandingInvoices: outstanding.map(invoice => ({
+    reference: invoice.subject ? hiwayInvoiceReference(invoice.subject) : null,
+    date: invoice.date,
+    amountHt: money(invoice.amountHt)
+  }))};
 }
