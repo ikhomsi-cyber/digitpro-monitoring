@@ -48,3 +48,15 @@ it("provides dated aggregates for the header and excludes future imported operat
  expect(body.asOfMonths).toHaveLength(1);expect(body.asOfMonths[0]).toMatchObject({month:"2000-01",expenses:100});
  expect(JSON.stringify(body)).not.toContain('"sourceRow"');
 });
+it("returns reimbursement audit aggregates without disclosing labels or bank identities",async()=>{
+ const rows=[
+ {sourceRow:1,date:"2026-11-03",amount:493,parentCategory:"Entrées",subCategory:"DigitPro IK",hidden:false,label:"synthetic-private-label",identity:"private-test-id-1"},
+ {sourceRow:2,date:"2026-11-04",amount:493,parentCategory:"Entrées",subCategory:"DigitPro IK",hidden:false,label:"synthetic-private-label",identity:"private-test-id-2"}
+ ];
+ mocks.maybeSingle.mockResolvedValue({data:{snapshot:{...report,rows}},error:null});
+ const response=await GET();expect(response.status).toBe(200);
+ const body=await response.json();
+ expect(body.reimbursementAudit).toEqual([{month:"2026-11",correctedIkCount:1,correctedIkEur:493,correctedNdfCount:0,correctedNdfEur:0,ambiguousGroups:0}]);
+ expect(JSON.stringify(body)).not.toContain("synthetic-private-label");
+ expect(JSON.stringify(body)).not.toContain("private-test-id");
+});

@@ -1,10 +1,11 @@
 import type { BankinPiloteSnapshot, PiloteMonth } from "@/lib/pilote";
 import type { PiloteDaily } from "./pilote-daily";
 import type { PiloteComparisonAtDate } from "./pilote-comparison";
+import type { PiloteReimbursementAudit } from "./pilote-reimbursement-audit";
 export class PiloteAccessError extends Error {}
 const REVALIDATE_AFTER_MS = 60_000;
 export type PiloteLoadMode = boolean | "if-stale";
-export type PiloteDashboardData={snapshot:BankinPiloteSnapshot|null;daily:PiloteDaily|null;asOfMonths?:PiloteMonth[]|null;asOf?:string;comparisonAtDate?:PiloteComparisonAtDate|null};
+export type PiloteDashboardData={snapshot:BankinPiloteSnapshot|null;daily:PiloteDaily|null;asOfMonths?:PiloteMonth[]|null;asOf?:string;comparisonAtDate?:PiloteComparisonAtDate|null;reimbursementAudit?:PiloteReimbursementAudit|null};
 /** One loader per mounted dashboard. No storage, shared module cache, or cross-user response cache. */
 export function createPiloteLoader(fetcher:typeof fetch=fetch){
  let request:Promise<PiloteDashboardData>|null=null;
