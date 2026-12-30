@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { GENERIC_INSTANT_TRANSFER_LABEL, reimbursementLabel } from "./reimbursement-reconciliation";
 import { checkWorkbookArchive } from "@/lib/security/workbook-limits";
 import { MAX_IMPORT_BYTES, MAX_BANKIN_IMPORT_ROWS } from "@/lib/security/import-validation";
 import * as XLSX from "xlsx";
@@ -138,7 +139,14 @@ export function parseBankinPiloteWorkbook(buffer: ArrayBuffer): import("@/lib/pi
     if (!date || amount === null) return [];
     const hidden = hiddenIndex >= 0 && ["true", "1", "oui", "yes", "x", "masque", "masquee"].includes(normalizeHeaderCell(row[hiddenIndex]));
     // Categories and spreadsheet row numbers can change between exports.
-    const identity = createHash("sha256").update(JSON.stringify([date, Math.round(amount * 100), String(row[1] ?? "").normalize("NFC").trim(), String(row[2] ?? "").normalize("NFC").trim()])).digest("hex");
-    return [{ sourceRow: index + 2, identity, label: String(row[1] ?? "").trim(), date, amount, parentCategory: String(row[4] ?? "").trim(), subCategory: String(row[5] ?? "").trim(), hidden }];
+    const label = String(row[1] ?? "").trim();
+    const account = String(row[2] ?? "").normalize("NFC").trim();
+    const subCategory = String(row[5] ?? "").trim();
+    const identityFor = (description: string) => createHash("sha256").update(JSON.stringify([date, Math.round(amount * 100), description.normalize("NFC").trim(), account])).digest("hex");
+    const identity = identityFor(label);
+    // Keep exact source identity; attach a separate, account-scoped alias only
+    // for recognised reimbursements with a nonempty account.
+    const reimbursementAlias = account && reimbursementLabel({ amount, label, subCategory }) ? identityFor(GENERIC_INSTANT_TRANSFER_LABEL) : undefined;
+    return [{ sourceRow: index + 2, identity, ...(reimbursementAlias ? { reimbursementAlias } : {}), label, date, amount, parentCategory: String(row[4] ?? "").trim(), subCategory, hidden }];
   });
 }
