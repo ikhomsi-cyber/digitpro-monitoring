@@ -10,10 +10,18 @@ import type {ResidenceFunding} from '@/lib/residence-funding';
 type Savings={fortuneo:number|null;per:number|null;date:string|null};
 const houseOutline = "M29 67 100 15 171 67V125a8 8 0 0 1-8 8H37a8 8 0 0 1-8-8Z";
 
-function HouseProgress({percent}:{percent:number}){
- const id = useId();
- const level = Math.min(100, Math.max(0, percent));
- const waterline = 133 - 118 * level / 100;
+type FundingBand={label:string;amount:number|null;color:string;conditional?:boolean};
+const bandHeight=(amount:number,target:number)=>118*Math.min(100,Math.max(0,amount/target*100))/100;
+
+function HouseProgress({bands,target}:{bands:FundingBand[];target:number}){
+ const id=useId();
+ let cumulative=0;
+ const levels=bands.map(band=>{
+  const bottom=133-bandHeight(cumulative,target);
+  cumulative+=band.amount??0;
+  const top=133-bandHeight(cumulative,target);
+  return {...band,top,height:bottom-top};
+ });
 
  return (
   <svg viewBox="0 0 200 150" aria-hidden="true" className="w-[42%] max-w-44 shrink-0">
@@ -23,12 +31,18 @@ function HouseProgress({percent}:{percent:number}){
      <stop stopColor="#6ee7b7"/>
      <stop offset="1" stopColor="#059669"/>
     </linearGradient>
+    <pattern id={`${id}-conditions`} patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)">
+     <path d="M0 0v7" stroke="#fff" strokeWidth="2" opacity=".55"/>
+    </pattern>
    </defs>
    <path d="M16 141h168" className="stroke-emerald-500/30" strokeWidth="2" strokeLinecap="round"/>
    <path d={houseOutline} className="fill-emerald-500/10"/>
    <g clipPath={`url(#${id}-house)`}>
-    <rect x="28" y={waterline} width="144" height={133 - waterline} fill={`url(#${id}-fill)`}/>
-    {level > 0 && level < 100 && <path d={`M28 ${waterline}h144`} stroke="#6ee7b7" strokeWidth="2"/>}
+    {levels.map((band,index)=>band.height>0&&<g key={band.label}>
+     <rect x="28" y={band.top} width="144" height={band.height} fill={index===0?`url(#${id}-fill)`:band.color}/>
+     {band.conditional&&<rect x="28" y={band.top} width="144" height={band.height} fill={`url(#${id}-conditions)`}/>}
+     <path d={`M28 ${band.top}h144`} stroke="white" opacity=".65" strokeWidth="1.2"/>
+    </g>)}
     <path d="M84 133v-26a6 6 0 0 1 6-6h20a6 6 0 0 1 6 6v26M47 76h24v22H47zm82 0h24v22h-24zM59 76v22m82-22v22"
      fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"
      className="text-emerald-900/70 dark:text-emerald-100/65"/>
@@ -41,8 +55,7 @@ function HouseProgress({percent}:{percent:number}){
  );
 }
 
-function ResidenceFundingPanel({demoMode,revision,savings}:{demoMode:boolean;revision:number;savings:number|null}){
- const fmt=useDashboardDisplayFormat();
+function useResidenceFunding(demoMode:boolean,revision:number){
  const [projection,setProjection]=useState<ResidenceFunding|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
  useEffect(()=>{
   if(demoMode){
@@ -59,6 +72,11 @@ function ResidenceFundingPanel({demoMode,revision,savings}:{demoMode:boolean;rev
    .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
   return()=>controller.abort();
  },[demoMode,revision]);
+ return {projection,loading,error};
+}
+
+function ResidenceFundingPanel({projection,loading,error,savings}:{projection:ResidenceFunding|null;loading:boolean;error:string;savings:number|null}){
+ const fmt=useDashboardDisplayFormat();
  const amount=(value:number|null)=>value===null?'—':fmt.euro(value);
  const total=(addition:number|null)=>savings===null||addition===null?null:Math.round((savings+addition)*100)/100;
  const section='rounded-2xl border border-ink-200/50 bg-ink-50/50 p-3.5 dark:border-white/10 dark:bg-white/[.035]';
@@ -105,7 +123,21 @@ export function ResidenceSection({demoMode=false,revision=0}:{demoMode?:boolean;
   }).catch(error=>{if(!controller.signal.aborted){setData({fortuneo:null,per:null,date:null});setError(error instanceof Error?error.message:'Épargne indisponible.');}}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
   return()=>controller.abort();
  },[demoMode,revision,investLoader]);
- const goal=residenceGoal(data.fortuneo,data.per),pct=goal.percent===null?null:new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(goal.percent);
+ const funding=useResidenceFunding(demoMode,revision);
+ const goal=residenceGoal(data.fortuneo,data.per);
+ const percentFormat=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
+ const pct=goal.percent===null?null:percentFormat.format(goal.percent);
+ const projection=funding.projection;
+ const bands:FundingBand[]=[
+  {label:'Épargne constituée (Fortuneo + PER)',amount:goal.total,color:'#059669'},
+  {label:'DigitPro · versement possible aujourd’hui',amount:projection?.transferableNowEur??null,color:'#14b8a6'},
+  {label:'Factures à encaisser · non reçues',amount:projection?.extraAfterInvoicesEur??null,color:'#38bdf8',conditional:true},
+  {label:'Recours fiscal · si gagné',amount:projection?.extraAfterRecourseEur??null,color:'#f59e0b',conditional:true},
+ ];
+ const afterInvoices=goal.total!==null&&projection?goal.total+projection.transferableAfterInvoicesEur:null;
+ const afterRecourse=goal.total!==null&&projection?.transferableWithRecourseEur!=null?goal.total+projection.transferableWithRecourseEur:null;
+ const projectedTotal=afterRecourse??afterInvoices;
+ const projectedPercent=projectedTotal===null?null:percentFormat.format(projectedTotal/goal.target*100);
  const panel='rounded-3xl border border-ink-200/50 bg-white/40 p-5 dark:border-white/10 dark:bg-white/[.025]';
  return <article className={panel} aria-label="Résidence principale · objectif RP">
   <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-300"><House size={19} strokeWidth={1.6}/></span><div><h3 className="text-sm font-semibold">Résidence principale</h3><p className="mt-0.5 text-[10px] text-ink-500 dark:text-white/50">Road to la RP</p></div><span className="ml-auto text-[10px] text-ink-400">Objectif {fmt.euro(goal.target)}</span></div>
@@ -121,11 +153,30 @@ export function ResidenceSection({demoMode=false,revision=0}:{demoMode?:boolean;
       </p>
      )}
     </div>
-    {!fmt.dummy && goal.percent !== null && <HouseProgress percent={goal.percent}/>}
+    {!fmt.dummy && goal.percent !== null && <HouseProgress bands={bands} target={goal.target}/>}
    </div>
+   {goal.total!==null&&<div className="mt-4 rounded-2xl border border-ink-200/50 bg-ink-50/50 p-3.5 dark:border-white/10 dark:bg-white/[.035]">
+    <p className="text-[11px] font-semibold">Composition de la maison · acquis et potentiel</p>
+    <div className="mt-3 space-y-2.5 text-[11px]">
+     {bands.map(band=><div key={band.label} className="flex items-start gap-2">
+      <span aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0 rounded-sm" style={{backgroundColor:band.color,backgroundImage:band.conditional?'repeating-linear-gradient(45deg, transparent, transparent 3px, rgba(255,255,255,.55) 3px, rgba(255,255,255,.55) 4px)':undefined}}/>
+      <span className="min-w-0 flex-1 text-ink-600 dark:text-white/70">{band.label}</span>
+      <span className="shrink-0 font-semibold tabular-nums" data-private>{band.amount===null?'—':fmt.euro(band.amount)}</span>
+     </div>)}
+    </div>
+    {projectedTotal!==null&&<div className="mt-3 border-t border-ink-200/40 pt-3 dark:border-white/10">
+     <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">{afterRecourse!==null?'Potentiel avec factures + recours gagné':'Potentiel après encaissements'}</p>
+     <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+      <strong className="text-xl tabular-nums text-amber-700 dark:text-amber-300" data-private>{fmt.euro(projectedTotal)}</strong>
+      <span className="text-xs font-medium text-ink-500 dark:text-white/60">{fmt.dummy?'•• %':projectedPercent+' %'} de l’objectif</span>
+     </p>
+     <p className="mt-1 text-[10px] text-ink-500 dark:text-white/50">Les zones hachurées sont des montants non acquis. Les versements de DigitPro restent théoriques.</p>
+    </div>}
+    {funding.loading&&<p role="status" className="mt-2 text-[10px] text-ink-500 dark:text-white/45">Calcul des montants complémentaires…</p>}
+   </div>}
    <div className="mt-5 grid grid-cols-3 gap-3 border-y border-ink-200/40 py-4 dark:border-white/10">{[{label:'Fortuneo',value:data.fortuneo},{label:'PER',value:data.per},{label:'Reste à constituer',value:goal.remaining}].map(item=><div key={item.label}><p className="text-[10px] text-ink-500 dark:text-white/50">{item.label}</p><p className="mt-1 text-sm font-semibold tabular-nums">{item.value===null?'—':fmt.euro(item.value)}</p></div>)}</div>
    <p className="mt-2 text-[10px] text-ink-400">Fortuneo + versements PER nets · objectif {fmt.euro(goal.target)}{data.date?` · solde au ${data.date.split('-').reverse().join('/')}`:''}</p>
-   <ResidenceFundingPanel demoMode={demoMode} revision={revision} savings={goal.total}/>
+   <ResidenceFundingPanel {...funding} savings={goal.total}/>
    {goal.total===null&&!error?<p className="mt-3 text-xs text-ink-400">Complétez l’historique Fortuneo et PER pour calculer la progression.</p>:null}
   </>}
  </article>;
