@@ -8,6 +8,8 @@ import { gmailOAuthErrorMessage } from "@/lib/gmail/oauth-errors";
 import { GmailAccountPicker } from "./GmailAccountPicker";
 import type { GmailAccount } from "@/lib/gmail/accounts";
 import { PiloteTaxHistory } from "./PiloteTaxHistory";
+import { PiloteAnnualAnalysis } from "./PiloteAnnualAnalysis";
+import type { PiloteReimbursementAudit } from "@/lib/bankin/pilote-reimbursement-audit";
 import { PiloteMonthlyComparison } from "./PiloteMonthlyComparison";
 import { buildPiloteMonthlyComparison, type PiloteComparisonAtDate } from "@/lib/bankin/pilote-comparison";
 import { PilotePocketSummary } from "./PilotePocketSummary";
@@ -116,6 +118,7 @@ export function PiloteSection({ demoMode, onImported, loadData }: { demoMode: bo
   const money = fmt.euroExact;
   const { section, searchParams, piloteExpenseViews:expenseViews, setPiloteExpenseViews:setExpenseViews } = useDashboardSection();
   const [snapshot, setSnapshot] = useState<BankinPiloteSnapshot | null>(null);
+  const [reimbursementAudit, setReimbursementAudit] = useState<PiloteReimbursementAudit | null>(null);
   const [daily, setDaily] = useState<PiloteDaily | null>(null);
   const [comparisonAtDate, setComparisonAtDate] = useState<PiloteComparisonAtDate | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -128,7 +131,7 @@ export function PiloteSection({ demoMode, onImported, loadData }: { demoMode: bo
     try {
       const body=await loadData(refresh);
       if(version!==loadVersion.current)return;
-      setSnapshot(body.snapshot ?? null); setDaily(body.daily ?? null); setComparisonAtDate(body.comparisonAtDate ?? null); setLoadError("");
+      setSnapshot(body.snapshot ?? null); setReimbursementAudit(body.reimbursementAudit ?? null); setDaily(body.daily ?? null); setComparisonAtDate(body.comparisonAtDate ?? null); setLoadError("");
     } catch (error) {
       if(version!==loadVersion.current)return;
       setAccessDenied(error instanceof PiloteAccessError);
@@ -247,6 +250,7 @@ export function PiloteSection({ demoMode, onImported, loadData }: { demoMode: bo
       </div>
     <div className="space-y-2"><div role="group" aria-label="Vue des dépenses" className="mx-auto flex w-full max-w-md overflow-x-auto rounded-full bg-ink-100/70 p-0.5 dark:bg-white/[0.06]">{([{value: "essential", label: "Essentiel"}, {value: "secondary", label: "Imprévu"}, {value: "taxes", label: "Impôts"}, {value: "savings", label: "Épargne"}, {value: "travel", label: "Voyages"}] as const).map(view => <button key={view.value} type="button" aria-pressed={expenseViews.includes(view.value)} onClick={() => setExpenseViews(selected => selected.includes(view.value) ? selected.filter(value => value !== view.value) : [...selected, view.value])} className={`min-h-8 min-w-fit flex-1 whitespace-nowrap rounded-full px-1.5 text-[11px] font-medium transition ${expenseViews.includes(view.value) ? "bg-white text-ink-900 shadow-sm dark:bg-white/15 dark:text-white" : "text-ink-500 dark:text-white/60"}`}>{view.label}</button>)}</div></div>
     {(current||loadError)&&!accessDenied&&!demoMode?<div className="flex justify-end"><button type="button" onClick={()=>void refreshReport()} disabled={refreshing||busy||demoMode} className="inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] text-ink-500 transition hover:bg-ink-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 disabled:opacity-50 dark:text-white/50 dark:hover:bg-white/5">{refreshing?<Loader2 size={12} className="animate-spin" aria-hidden="true"/>:null}{refreshing?"Actualisation…":"Actualiser le bilan"}</button></div>:null}
+    {current&&!loading?<PiloteAnnualAnalysis months={months} year={selectedYear} expanded={isAnnual} reimbursementAudit={reimbursementAudit}/>:null}
     {comparison&&!isAnnual&&!loading?<PiloteMonthlyComparison comparison={comparison} views={expenseViews} months={months}/>:null}
     {!demoMode?<PiloteBankinBalances/>:null}
     {current&&!isAnnual&&selectedMonth?<PiloteDailyChart key={selectedMonth.month} days={daily?.[selectedMonth.month]} month={selectedMonth.month} views={expenseViews}/>:null}
