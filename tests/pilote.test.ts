@@ -65,15 +65,15 @@ it("adds annual Bankin totals and original subcategories only for the selected y
 });
 
 
-it("uses the confirmed Meryeme €500 once in October and in the annual total, without changing Bankin categories", () => {
-  const months = buildPiloteMonths([row(2, 500, "Entrées", "Extra"), row(3, 19, "Entrées", "Autres"), row(4, -496, "Alimentation", "Courses"), row(5, 500, "Entrées", "Extra", "2026-11-01")]);
+it("uses a named Meryeme credit once in October and in the annual total without mutating Bankin rows", () => {
+  const months = buildPiloteMonths([{...row(2, 500, "Entrées", "Extra"),label:"Virement de Sekkat Meryeme"}, row(3, 19, "Entrées", "Autres"), row(4, -496, "Alimentation", "Courses"), row(5, 500, "Entrées", "Extra", "2026-11-01")]);
   const october = buildPiloteCompensations(months[0], months);
-  expect(october.find(f => f.id === "food")).toMatchObject({income: 500, covered: 496, balance: 4, incomeNames: ["Extra"]});
+  expect(october.find(f => f.id === "food")).toMatchObject({income: 500, covered: 496, balance: 4, incomeNames: ["Meryeme"]});
   expect(october.find(f => f.id === "other")).toMatchObject({income: 19});
   const annual = buildPiloteCompensations(buildPiloteYear(months, "2026")!, months);
   expect(annual.find(f => f.id === "food")).toMatchObject({income: 500});
   expect(annual.find(f => f.id === "other")).toMatchObject({income: 519});
-  expect(months[0].incomeCategories[0].children[0].name).toBe("Extra");
+  expect(months[0].incomeCategories[0].children[0].name).toBe("Meryeme");
 });
 
 
@@ -102,7 +102,7 @@ describe("Pilote expense views", () => {
     expect(piloteExpenseView("Charges LMNP", "Taxe foncière")).toBe("taxes");
     const month = buildPiloteMonths([row(1,-100), row(2,-30,"Logement.","Taxe foncière"), row(3,-20,"Auto & Transports.","Entretien"), row(4,-50,"Voyages.","Transport"), row(5,-10,"Divers.","Autre"), row(6,300,"Entrées d’argent.","Salaire")])[0];
     const views = (["essential","secondary","taxes","travel"] as const).map(view => filterPiloteExpenses(month,view));
-    expect(views.map(view => view.expenses)).toEqual([100,30,30,50]);
+    expect(views.map(view => view.expenses)).toEqual([120,10,30,50]);
     expect(views.reduce((sum,view) => sum + view.expenses,0)).toBe(month.expenses);
     expect(views.every(view => view.incomeCategories === month.incomeCategories && view.income === 300)).toBe(true);
     expect(views[2].categories.find(category => category.name === "Logement.")?.children[0].name).toBe("Taxe foncière");
@@ -113,7 +113,7 @@ describe("Pilote expense views", () => {
 
 it("only counts cashback among other income without dropping named compensation income", async () => {
   const {filterPiloteIncome} = await import("@/lib/pilote");
-  const source = buildPiloteMonths([row(1,10,"Entrées d’argent","Cashback"), row(2,400,"Entrées d’argent","Salaire"), row(3,950,"Entrées d’argent","Loyers reçus"), row(4,500,"Entrées d’argent","Extra"), row(5,-20)])[0];
+  const source = buildPiloteMonths([row(1,10,"Entrées d’argent","Cashback"), row(2,400,"Entrées d’argent","Salaire"), row(3,950,"Entrées d’argent","Loyers reçus"), {...row(4,500,"Entrées d’argent","Extra"),label:"Virement de Sekkat Meryeme"}, row(5,-20)])[0];
   const filtered = filterPiloteIncome(source);
   expect(filtered.income).toBe(1460);
   expect(filtered.balance).toBe(1440);
@@ -125,14 +125,14 @@ it("only counts cashback among other income without dropping named compensation 
 });
 
 
-it("counts September Extra income as Meryeme after the cashback-only filter", async () => {
+it("counts only named September Meryeme income after the cashback-only filter", async () => {
   const {filterPiloteIncome} = await import("@/lib/pilote");
-  const months = buildPiloteMonths([row(1,500,"Entrées d’argent","Extra","2026-09-01"),row(2,20,"Entrées d’argent","Extra","2026-09-02"),row(3,30,"Entrées d’argent","Autre","2026-09-03")]);
+  const months = buildPiloteMonths([{...row(1,500,"Entrées d’argent","Extra","2026-09-01"),label:"Virement de Sekkat Meryeme"}, {...row(2,20,"Entrées d’argent","Extra","2026-09-02"),label:"Prime Parrainage"},row(3,30,"Entrées d’argent","Autre","2026-09-03")]);
   const filtered = months.map(filterPiloteIncome);
-  expect(filtered[0].income).toBe(520);
-  expect(buildPiloteCompensations(filtered[0]).find(f => f.id === "food")?.income).toBe(520);
+  expect(filtered[0].income).toBe(500);
+  expect(buildPiloteCompensations(filtered[0]).find(f => f.id === "food")?.income).toBe(500);
   const annual = buildPiloteYear(filtered,"2026")!;
-  expect(buildPiloteCompensations(annual,filtered).find(f => f.id === "food")?.income).toBe(520);
+  expect(buildPiloteCompensations(annual,filtered).find(f => f.id === "food")?.income).toBe(500);
 });
 
 

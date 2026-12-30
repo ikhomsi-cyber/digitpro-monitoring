@@ -1,4 +1,5 @@
 import {confirmedCarrefourPair,confirmedNovemberIkDuplicate,confirmedNovemberNdfDuplicate,confirmedDecemberReimbursementDuplicates} from "./bankin/confirmed-duplicates";
+import { correctedTransportSubcategory, reconcileBudgetExpenses } from "./bankin/budget-expense-reconciliation";
 export type BankinPiloteRow = { sourceRow: number; identity?: string; reimbursementAlias?: string; label?: string; merchant?: string; date: string; amount: number; parentCategory: string; subCategory: string; hidden: boolean };
 
 export type PiloteGroup = { name: string; expenses: number; income: number; count: number; children: PiloteGroup[] };
@@ -26,8 +27,16 @@ function isConfirmedReimbursedExpense(row: BankinPiloteRow): boolean {
 
 /** User-confirmed PER payment; retain the original Bankin source row unchanged. */
 export function piloteReportingCategories(row: BankinPiloteRow): {parent: string; sub: string} {
-  // Owner-confirmed November 2026 Extra credit: Meryeme, not unassigned income.
-  if(row.date.startsWith("2026-11-")&&sourceName(row.subCategory)==="extra"&&cents(row.amount)===40000)return {parent:row.parentCategory,sub:"Meryeme"};
+  // Determine contributions by the named sender, not the aggregate Extra
+  // amount for a month. Preserve the source transaction itself.
+  if(row.amount>0&&sourceName(row.subCategory)==="extra") {
+    const label=sourceName(row.label??"");
+    if(/\bsekkat meryeme\b|\bmeryeme sekkat\b/.test(label))return {parent:row.parentCategory,sub:"Meryeme"};
+    if(/\bprime parrainage\b/.test(label))return {parent:row.parentCategory,sub:"Prime parrainage"};
+    if(!label&&row.date.startsWith("2026-11-")&&cents(row.amount)===40000)return {parent:row.parentCategory,sub:"Meryeme"};
+  }
+  const correctedTransport=correctedTransportSubcategory(row);
+  if(correctedTransport)return {parent:row.parentCategory,sub:correctedTransport};
   const confirmedPer = (row.date === "2026-09-07" || (row.date.startsWith("2024-11-") || row.date.startsWith("2025-11-"))) && cents(row.amount) === -3000000
     && sourceName(row.parentCategory) === "banque" && sourceName(row.subCategory) === "epargne";
   return {parent: row.parentCategory, sub: confirmedPer ? "PER" : row.subCategory};
@@ -68,7 +77,8 @@ export function filterPiloteReportRows(rows: BankinPiloteRow[]): BankinPiloteRow
  const ikDuplicate=confirmedNovemberIkDuplicate(eligibleRows);
  const ndfDuplicate=confirmedNovemberNdfDuplicate(eligibleRows);
  const decemberDuplicates=new Set(confirmedDecemberReimbursementDuplicates(eligibleRows));
- const eligible=eligibleRows.filter(row=>row!==duplicate?.old&&row!==ikDuplicate&&row!==ndfDuplicate&&!decemberDuplicates.has(row));
+ const expenseDuplicates=new Set(reconcileBudgetExpenses(eligibleRows).exclusions);
+ const eligible=eligibleRows.filter(row=>row!==duplicate?.old&&row!==ikDuplicate&&row!==ndfDuplicate&&!decemberDuplicates.has(row)&&!expenseDuplicates.has(row));
  const candidates=eligible.filter(row=>row.date.startsWith("2023-05-")&&row.amount>=2900&&row.amount<3000&&[row.parentCategory,row.subCategory].some(name=>["ndf digitpro","digitpro ndf"].includes(sourceName(name))));
  const confirmed=candidates.length===1?candidates[0]:null;
  return eligible.filter(row=>row!==confirmed);
@@ -125,9 +135,9 @@ export type PiloteCompensationFamily = "rent" | "transport" | "ndf" | "food" | "
 export type PiloteCompensation = { id: PiloteCompensationFamily; name: string; source: string; target: string; income: number; expenses: number; covered: number; balance: number; incomeNames: string[]; expenseNames: string[] };
 const compensationNames = {
   rent: { name: "Logement & LMNP", source: "Loyers reçus", target: "Logement + charges LMNP" },
-  transport: { name: "Transport", source: "DigitPro IK", target: "Auto & transports" },
+  transport: { name: "Transport", source: "DigitPro IK", target: "Auto & transports courants" },
   ndf: { name: "Notes de frais", source: "DigitPro NDF", target: "NDF DigitPro" },
-  food: { name: "Alimentation", source: "Meryeme", target: "Alimentation & restauration" },
+  food: { name: "Courses alimentaires", source: "Meryeme", target: "Courses alimentaires" },
   other: { name: "Le reste", source: "Autres rentrées", target: "Autres dépenses" },
 } satisfies Record<PiloteCompensationFamily, { name: string; source: string; target: string }>;
 
@@ -142,19 +152,19 @@ export function piloteCompensationFamily(parent: string, sub: string, income: bo
     if (/\bloyers?\b/.test(name)) return "rent";
     if (/\bmeryeme?\b/.test(name)) return "food";
   } else {
+    // Vacation transport and exceptional vehicle advances must not consume
+    // the IK coverage of day-to-day mobility.
+    if (isTravelExpense(parent, sub) || isCarrosserieAdvance(parent,sub)) return "other";
     if (/\blogement\b|\bloyers?\b|\blmnp?\b/.test(name)) return "rent";
     if (/\btransports?\b/.test(name)) return "transport";
-    if (/\balimentation\b/.test(name)) return "food";
+    if (/\balimentation\b/.test(name) && !isPersonalRestaurant(parent,sub)) return "food";
   }
   return "other";
 }
 
 export function piloteIncomeFamily(month: string, parent: string, sub: string, amount: number): PiloteCompensationFamily {
-  if (month === "2026-11" && sourceName(sub) === "extra" && cents(amount) === 40000) return "food";
-  // Explicit user correction: the €500 in Bankin “Extra” in October 2026 is Meryeme.
-  if (month === "2026-10" && sourceName(sub) === "extra" && cents(amount) === 50000) return "food";
-  // Explicit user correction: the two Extra credits in September 2026 are Meryeme.
-  if (month === "2026-09" && sourceName(sub) === "extra") return "food";
+  // Legacy aggregate-only data cannot distinguish source senders. With
+  // row-backed reports, all verified contributions are categorised above.
   return piloteCompensationFamily(parent, sub, true);
 }
 
@@ -199,6 +209,18 @@ export function buildPiloteYear(months: PiloteMonth[], year: string): PiloteMont
 }
 
 export type PiloteExpenseView = "essential" | "secondary" | "taxes" | "savings" | "travel";
+/** Shared presentation categories, applied before generic keyword rules. */
+export function isTravelExpense(parent:string,sub:string):boolean {
+ const name=sourceName(parent+" "+sub);
+ return /\b(voyages?|vacances?|sejours?)\b/.test(name)||/\bbillets? d['’]avion\b/.test(name);
+}
+export function isCarrosserieAdvance(parent:string,sub:string):boolean {
+ return /\btransports?\b/.test(sourceName(parent))&&/\bcarrosserie\b/.test(sourceName(sub));
+}
+export function isPersonalRestaurant(parent:string,sub:string):boolean {
+ const name=sourceName(sub);
+ return /\balimentation\b/.test(sourceName(parent))&&/^(fast foods?|restaurants?|cafe|cafes)$/.test(name);
+}
 /** Display-only partitions; original Bankin labels and income remain unchanged. */
 export function piloteExpenseView(parent: string, sub: string): PiloteExpenseView {
   if (piloteCompensationFamily(parent, sub, false) === "ndf") return "essential";
@@ -207,7 +229,9 @@ export function piloteExpenseView(parent: string, sub: string): PiloteExpenseVie
   if (["audi a3", "mercedes glb"].includes(sourceName(sub))) return "secondary";
   if (/\b(per|perin|perco|percol|perp|epargne)\b/.test(name) || ["appart argenteuil","appart argneteuil","appart casa","appart casablanca","maison casa","maison casablanca","achat maison casa","achat maison casablanca"].includes(sourceName(sub))) return "savings";
   if (/\b(impots?|taxes?|csg)\b/.test(name)) return "taxes";
-  if (/\b(voyages?|vacances?|sejours?)\b/.test(name)) return "travel";
+  if (isTravelExpense(parent,sub)) return "travel";
+  if (isCarrosserieAdvance(parent,sub)||isPersonalRestaurant(parent,sub)) return "secondary";
+  if (/\btransports?\b/.test(sourceName(parent))&&/\bentretien\b/.test(sourceName(sub))) return "essential";
   if (/\b(foncier(?:e)?s?|entretien|travaux|reparations?)\b/.test(name)) return "secondary";
   if (/\b(logement|loyers?|lmnp|copro|alimentation|transports?|sante|scolarite|enfants)\b/.test(name)) return "essential";
   return "secondary";
