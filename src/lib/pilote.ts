@@ -25,8 +25,18 @@ function isConfirmedReimbursedExpense(row: BankinPiloteRow): boolean {
   return hotel || gifts;
 }
 
+/** An identified third-party refund to offset travel purchases, not recurring income.
+ * The account/description identity, date and amount are all pinned to the source
+ * export. The paired own-account transfer has a different identity.
+ */
+export function isConfirmedTravelPurchaseRefund(row: BankinPiloteRow): boolean {
+  return !row.hidden && row.date === "2026-06-06" && cents(row.amount) === 132700 &&
+    row.identity === "89e99076b66e7a38ab3f052c584f0ca0836632de518b25b7c8de1a5b33432983";
+}
+
 /** User-confirmed PER payment; retain the original Bankin source row unchanged. */
 export function piloteReportingCategories(row: BankinPiloteRow): {parent: string; sub: string} {
+  if (isConfirmedTravelPurchaseRefund(row)) return {parent: "Voyages & vacances", sub: "Remboursement billets d’avion"};
   // Determine contributions by the named sender, not the aggregate Extra
   // amount for a month. Preserve the source transaction itself.
   if(row.amount>0&&sourceName(row.subCategory)==="extra") {
@@ -74,7 +84,7 @@ export function piloteSnapshotMonths(snapshot: BankinPiloteSnapshot): PiloteMont
 
 /** Shared report eligibility; daily charts must use precisely the same exclusions. */
 export function isPiloteReportRow(row: BankinPiloteRow): boolean {
-  if(isConfirmedReimbursedExpense(row)||bankinPiloteExclusion(row)||!Number.isFinite(row.amount)||!/^\d{4}-\d{2}-\d{2}$/.test(row.date))return false;
+  if(isConfirmedReimbursedExpense(row)||(!isConfirmedTravelPurchaseRefund(row)&&bankinPiloteExclusion(row))||!Number.isFinite(row.amount)||!/^\d{4}-\d{2}-\d{2}$/.test(row.date))return false;
   const date=new Date(`${row.date}T00:00:00Z`);
   return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===row.date;
 }
@@ -82,6 +92,10 @@ export function isPiloteReportRow(row: BankinPiloteRow): boolean {
 /** A unique May 2023 NDF reimbursement near €2,900 was explicitly identified by the user. Never guess when several rows match. */
 export function filterPiloteReportRows(rows: BankinPiloteRow[]): BankinPiloteRow[] {
  const eligibleRows=rows.filter(isPiloteReportRow);
+ // A refund occurrence is identifiable, so repeated ingestion of that exact
+ // credit must not create a second expense offset.
+ const refundRows=eligibleRows.filter(isConfirmedTravelPurchaseRefund);
+ if(refundRows.length>1) for(const row of refundRows.slice(1)){const i=eligibleRows.indexOf(row);if(i>=0)eligibleRows.splice(i,1);}
  const duplicate=confirmedCarrefourPair(eligibleRows,eligibleRows);
  const ikDuplicate=confirmedNovemberIkDuplicate(eligibleRows);
  const ndfDuplicate=confirmedNovemberNdfDuplicate(eligibleRows);
@@ -103,18 +117,19 @@ export function buildPiloteMonths(transactions: BankinPiloteRow[]): PiloteMonth[
     entry.ids.add(tx.sourceRow); entry.rows.push(tx); months.set(month, entry);
   }
   return [...months].sort(([a], [b]) => a.localeCompare(b)).map(([month, { rows }]) => {
-    const expenses = rows.reduce((sum, tx) => sum + (tx.amount < 0 ? -cents(tx.amount) : 0), 0) / 100;
-    const income = rows.reduce((sum, tx) => sum + (tx.amount > 0 ? cents(tx.amount) : 0), 0) / 100;
+    const expenses = rows.reduce((sum, tx) => sum + (tx.amount < 0 || isConfirmedTravelPurchaseRefund(tx) ? -cents(tx.amount) : 0), 0) / 100;
+    const income = rows.reduce((sum, tx) => sum + (tx.amount > 0 && !isConfirmedTravelPurchaseRefund(tx) ? cents(tx.amount) : 0), 0) / 100;
     const group = (positive: boolean): PiloteGroup[] => {
       const parents = new Map<string, Map<string, { amount: number; count: number }>>();
       for (const tx of rows) {
-        if (tx.amount === 0 || (tx.amount > 0) !== positive) continue;
+        const refund = isConfirmedTravelPurchaseRefund(tx);
+        if (tx.amount === 0 || (tx.amount > 0 && !refund) !== positive) continue;
         const reporting = piloteReportingCategories(tx);
         const parent = reporting.parent || "Sans catégorie";
         const sub = reporting.sub || "Sans sous-catégorie";
         const children = parents.get(parent) ?? new Map();
         const value = children.get(sub) ?? { amount: 0, count: 0 };
-        value.amount += Math.abs(cents(tx.amount)); value.count++;
+        value.amount += refund ? -cents(tx.amount) : Math.abs(cents(tx.amount)); value.count++;
         children.set(sub, value); parents.set(parent, children);
       }
       return [...parents].map(([name, children]) => {

@@ -44,7 +44,15 @@ export function buildPiloteTravel(months: PiloteMonth[]) {
   for(const month of months) for(const parent of month.categories) for(const sub of parent.children) {
     if(piloteExpenseView(parent.name,sub.name)!=="travel") continue;
     const amount=Math.round(sub.expenses*100);
-    if(amount<=0) continue;
+    if(amount===0) continue;
+    // A verified purchase refund can be negative without belonging to a specific country.
+    if(amount<0){
+      if(parent.name !== "Voyages & vacances" || sub.name !== "Remboursement billets d’avion") continue;
+      total+=amount;
+      const group=shared.get(parent.name)??{amount:0,posts:new Map<string,number>()};
+      group.amount+=amount;group.posts.set(sub.name,(group.posts.get(sub.name)??0)+amount);shared.set(parent.name,group);
+      continue;
+    }
     total+=amount;
     const subMatches=locate(sub.name);
     const matches=subMatches.length?subMatches:locate(parent.name);

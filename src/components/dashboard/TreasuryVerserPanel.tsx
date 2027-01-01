@@ -48,7 +48,7 @@ export function TreasuryVerserPanel({
           <PremiumIconBadge icon={Scale} tone="violet" size="md" className="mt-0.5" />
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-violet-800/80 dark:text-violet-200/80">
-              Disponible à verser (estim.)
+              Encaissements et versements
             </p>
             <p className="mt-0.5 text-[11px] leading-snug text-ink-600 dark:text-ink-300">
               Mois affiché : <span className="font-medium capitalize text-ink-800 dark:text-ink-100">{titleMonth}</span>
@@ -62,27 +62,29 @@ export function TreasuryVerserPanel({
 
         <div className="mt-3 space-y-2.5 border-t border-violet-100/90 pt-3 text-[11px] leading-snug text-ink-600 dark:border-white/[0.06] dark:text-ink-300">
           <div className="flex justify-between gap-2">
-            <span className="text-ink-500 dark:text-ink-400">CA encaissé TTC</span>
+            <span className="text-ink-500 dark:text-ink-400">CA bancaire TTC</span>
             <span className="shrink-0 font-semibold tabular-nums text-ink-900 dark:text-ink-50">
-              {fmt.euro(snap.caEncaisseTtc)}
+              {fmt.euro(snap.caBancaireTtc)}
             </span>
           </div>
           <div className="flex justify-between gap-2">
-            <span className="text-ink-500 dark:text-ink-400">CA encaissé HT</span>
+            <span className="text-ink-500 dark:text-ink-400">CA bancaire HT</span>
             <span className="shrink-0 font-semibold tabular-nums text-ink-900 dark:text-ink-50">
-              {fmt.euro(snap.caEncaisseHt)}
+              {fmt.euro(snap.caBancaireHt)}
             </span>
           </div>
-          <div className="flex justify-between gap-2">
-            <span className="text-ink-500 dark:text-ink-400">CSG ({csgPct} % HT)</span>
+          {snap.caBancaireTtc !== snap.caEncaisseTtc && <div className="flex justify-between gap-2"><span>CA analytique TTC</span><span>{fmt.euro(snap.caEncaisseTtc)}</span></div>}
+          {viewYear < 2027 && <div className="flex justify-between gap-2">
+            <span className="text-ink-500 dark:text-ink-400">CSG simulée ({csgPct} % HT)</span>
             <span className="shrink-0 font-semibold tabular-nums text-rose-800 dark:text-rose-200/90">
-              {fmt.euro(snap.csgDue)}
+              {fmt.euro(snap.caBancaireHt * TREASURY_CSG_RATE)}
             </span>
-          </div>
+          </div>}
+          {viewYear >= 2027 && <p className="text-ink-500">Modèle IS 2027 : les provisions historiques restent distinctes. Solde bancaire ≠ montant distribuable.</p>}
           <div className="flex justify-between gap-2">
             <span className="text-ink-500 dark:text-ink-400">TVA théorique ({tvaPct} % HT)</span>
             <span className="shrink-0 font-semibold tabular-nums text-rose-800 dark:text-rose-200/90">
-              {fmt.euro(snap.tvaTheorique)}
+              {fmt.euro(snap.caBancaireHt * TREASURY_VAT_RATE)}
             </span>
           </div>
           <div className="flex justify-between gap-2">

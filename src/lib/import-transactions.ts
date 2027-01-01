@@ -250,20 +250,40 @@ export async function syncMonthlyMetricsFromDb(client: SupabaseServer) {
   if (!user) throw new Error("Not authenticated");
 
   const start = trailingTwelveMonthStartDateIso();
-  const { data: rows, error } = await client
-    .from("transactions")
-    .select("date,amount,label,category,company")
-    .gte("date", start);
-  if (error) throw Object.assign(new Error(error.message), { code: error.code });
-
-  const txs: DashboardTx[] = (rows ?? []).map((r, i) => ({
-    id: `_sync_${i}`,
-    date: String(r.date).slice(0, 10),
-    label: String(r.label ?? ""),
-    category: String(r.category ?? ""),
-    amount: Number(r.amount),
-    company: String(r.company ?? "").trim()
-  }));
+  // Pro only, stable pagination. A single PostgREST request is capped at 1,000
+  // rows and the personal history must never enter the company KPI cache.
+  const txs: DashboardTx[] = [];
+  const pageSize = 1000;
+  const maxRows = 125_000;
+  let expectedCount: number | null = null;
+  for (let offset = 0; offset < maxRows; offset += pageSize) {
+    const { data: rows, error, count } = await client
+      .from("transactions")
+      .select("id,date,amount,label,category,category_manual,company,scope", { count: "exact" })
+      .eq("user_id", user.id)
+      .or("scope.eq.pro,scope.is.null")
+      .gte("date", start)
+      .order("date", { ascending: true })
+      .order("id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw Object.assign(new Error(error.message), { code: error.code });
+    if (count == null || count > maxRows || (expectedCount !== null && count !== expectedCount)) {
+      throw new Error("Historique professionnel incomplet : indicateurs conservés.");
+    }
+    expectedCount = count;
+    const chunk = rows ?? [];
+    for (const r of chunk) {
+      txs.push({ id: String(r.id), date: String(r.date).slice(0, 10),
+        label: String(r.label ?? ""), category: String(r.category ?? ""),
+        amount: Number(r.amount), company: String(r.company ?? "").trim(),
+        scope: "pro", categoryManual: r.category_manual === true });
+    }
+    if (txs.length >= expectedCount) break;
+    if (chunk.length < pageSize) throw new Error("Historique professionnel incomplet : indicateurs conservés.");
+  }
+  if (expectedCount === null || txs.length !== expectedCount || new Set(txs.map(tx => tx.id)).size !== expectedCount) {
+    throw new Error("Historique professionnel incomplet : indicateurs conservés.");
+  }
 
   const metrics = computeMetricsFromTransactions(txs, new Date());
   if (!metrics.length) return;
@@ -285,10 +305,10 @@ async function fetchLatestMetrics(client: SupabaseServer) {
   const { data: metricsRows, error } = await client
     .from("monthly_metrics")
     .select("month,revenue,expenses")
-    .order("month", { ascending: true })
+    .order("month", { ascending: false })
     .limit(12);
   if (error) throw Object.assign(new Error(error.message), { code: error.code });
-  return (metricsRows ?? []).map((m) => ({
+  return [...(metricsRows ?? [])].reverse().map((m) => ({
     month: m.month,
     revenue: Number(m.revenue),
     expenses: Number(m.expenses)

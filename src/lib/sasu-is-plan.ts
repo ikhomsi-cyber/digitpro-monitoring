@@ -12,7 +12,7 @@ export type MoneyKey = typeof sasuIsMoneyKeys[number];
 export type IsSettings = Record<MoneyKey, number | null> & { reducedIs: boolean };
 export const defaultIsSettings: IsSettings = {
   hiway: 125, bulletin: 25, brut: null, patronales: null, ancv: null, cesu: null,
-  loyer: 290, autres: null, ndf: null, ik: null, marge: 0, reintegrations: null, reducedIs: false
+  loyer: 313.57, autres: null, ndf: null, ik: null, marge: 0, reintegrations: null, reducedIs: false
 };
 
 export function parseIsSettings(value: unknown): IsSettings {
