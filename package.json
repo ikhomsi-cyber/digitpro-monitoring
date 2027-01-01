@@ -35,7 +35,8 @@
     "googleapis-common": {
       "gaxios": "7.1.5"
     },
-    "es-toolkit": "1.53.1"
+    "es-toolkit": "1.53.1",
+    "ws": "8.23.4"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",
