@@ -249,7 +249,6 @@ export async function syncMonthlyMetricsFromDb(client: SupabaseServer) {
   } = await client.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  const start = trailingTwelveMonthStartDateIso();
   // Pro only, stable pagination. A single PostgREST request is capped at 1,000
   // rows and the personal history must never enter the company KPI cache.
   const txs: DashboardTx[] = [];
@@ -262,7 +261,6 @@ export async function syncMonthlyMetricsFromDb(client: SupabaseServer) {
       .select("id,date,amount,label,category,category_manual,company,scope", { count: "exact" })
       .eq("user_id", user.id)
       .or("scope.eq.pro,scope.is.null")
-      .gte("date", start)
       .order("date", { ascending: true })
       .order("id", { ascending: true })
       .range(offset, offset + pageSize - 1);
@@ -285,7 +283,13 @@ export async function syncMonthlyMetricsFromDb(client: SupabaseServer) {
     throw new Error("Historique professionnel incomplet : indicateurs conservés.");
   }
 
-  const metrics = computeMetricsFromTransactions(txs, new Date());
+  // Rebuild prior years as well: a January rollover must not leave January of
+  // the previous year with the stale or truncated indicator cache.
+  const now = new Date();
+  const currentMonth = now.toISOString().slice(0, 7);
+  const years = [...new Set([...txs.map(tx => Number(tx.date.slice(0, 4))).filter(y => Number.isInteger(y) && y >= 2000 && y <= now.getUTCFullYear()), now.getUTCFullYear()])].sort((a,b)=>a-b);
+  const metrics = years.flatMap(year => computeMetricsFromTransactions(txs, new Date(Date.UTC(year, 11, 31))))
+    .filter(metric => metric.month <= currentMonth);
   if (!metrics.length) return;
 
   const payload = metrics.map((m) => ({
