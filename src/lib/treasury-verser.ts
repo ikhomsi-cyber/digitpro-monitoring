@@ -15,6 +15,8 @@ export type TreasuryVerserSnapshot = {
   monthKey: string;
   caEncaisseTtc: number;
   caEncaisseHt: number;
+  caBancaireTtc: number;
+  caBancaireHt: number;
   csgDue: number;
   tvaTheorique: number;
   /** Dépenses du mois civil (date d’opération), montants absolus. */
@@ -48,10 +50,12 @@ export function computeTreasuryVerserSnapshot(
   const scoped = transactions.filter((t) => (t.scope ?? "pro") === scope);
 
   let caTtc = 0;
+  let caBancaireTtc = 0;
   for (const tx of scoped) {
     if (tx.amount <= 0 || !isRevenueCategory(tx.category)) continue;
     const mk = effectiveRevenueAnalyticsDateIso(tx).slice(0, 7);
     if (mk === monthKey) caTtc += tx.amount;
+    if (tx.date.slice(0, 7) === monthKey) caBancaireTtc += tx.amount;
   }
 
   const caHt = caTtc / (1 + TREASURY_VAT_RATE);
@@ -79,6 +83,8 @@ export function computeTreasuryVerserSnapshot(
     monthKey,
     caEncaisseTtc: caTtc,
     caEncaisseHt: caHt,
+    caBancaireTtc,
+    caBancaireHt: caBancaireTtc / (1 + TREASURY_VAT_RATE),
     csgDue,
     tvaTheorique,
     ikMois,

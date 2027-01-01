@@ -30,6 +30,7 @@ export type DashboardTx = {
 /**
  * Encaissements « Chiffre d’affaires » (montant &gt; 0) : jours civils **1 à N** (inclus) →
  * rattachés au **mois de la date bancaire** ; au-delà → **1er jour du mois suivant** (agrégats dashboard).
+ * Décembre reste dans son exercice bancaire (aucun report vers janvier).
  * La date en base ne change pas — uniquement filtres et agrégats analytiques.
  */
 export const REVENUE_STAYS_IN_CURRENT_MONTH_THROUGH_DAY = 26;
@@ -67,9 +68,11 @@ export function isRevenueRollToNextMonthDay(iso: string): boolean {
 export function effectiveRevenueAnalyticsDateIso(tx: DashboardTx): string {
   if (!isRevenueCategory(tx.category) || tx.amount <= 0) return tx.date;
   const forced = revenueAnalyticsDateOverride(tx);
-  if (forced) return forced;
+  if (forced) return forced.slice(0, 4) === tx.date.slice(0, 4) ? forced : tx.date;
   if (!isRevenueRollToNextMonthDay(tx.date)) return tx.date;
-  return firstDayOfNextCalendarMonthIso(tx.date) ?? tx.date;
+  const next = firstDayOfNextCalendarMonthIso(tx.date);
+  // A bank receipt cannot cross the fiscal year merely because it was booked late.
+  return next && next.slice(0, 4) === tx.date.slice(0, 4) ? next : tx.date;
 }
 
 /**

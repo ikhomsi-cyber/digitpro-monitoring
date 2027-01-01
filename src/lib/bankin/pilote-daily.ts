@@ -1,4 +1,4 @@
-import { filterPiloteReportRows, piloteReportingCategories, isPiloteReportRow, buildPiloteMonths, filterPiloteIncome, piloteExpenseView, piloteReportingMonth, type BankinPiloteSnapshot, type PiloteExpenseView } from "@/lib/pilote";
+import { filterPiloteReportRows, piloteReportingCategories, isConfirmedTravelPurchaseRefund, buildPiloteMonths, filterPiloteIncome, piloteExpenseView, piloteReportingMonth, type BankinPiloteSnapshot, type PiloteExpenseView } from "@/lib/pilote";
 export type PiloteDay = { day: number; income: number; essential: number; secondary: number; travel: number; taxes?: number; savings?: number };
 export type PiloteDaily = Record<string, PiloteDay[]>;
 /** Daily amounts only: no labels, accounts or transaction identities leave the server. */
@@ -20,10 +20,10 @@ export function buildPiloteDaily(snapshot: BankinPiloteSnapshot): PiloteDaily | 
     const day = month === row.date.slice(0, 7) ? Number(row.date.slice(8, 10)) : 1;
     const target = result[month]?.[day - 1];
     if (!target) continue;
-    if (row.amount > 0) {
-      if (allowedIncome.has(JSON.stringify([month, row.parentCategory || "Sans catégorie", row.subCategory || "Sans sous-catégorie"]))) target.income = Math.round((target.income + row.amount) * 100) / 100;
+    const reporting = piloteReportingCategories(row);
+    if (row.amount > 0 && !isConfirmedTravelPurchaseRefund(row)) {
+      if (allowedIncome.has(JSON.stringify([month, reporting.parent || "Sans catégorie", reporting.sub || "Sans sous-catégorie"]))) target.income = Math.round((target.income + row.amount) * 100) / 100;
     } else {
-      const reporting = piloteReportingCategories(row);
       const view = piloteExpenseView(reporting.parent, reporting.sub);
       target[view] = Math.round(((target[view] ?? 0) - row.amount) * 100) / 100;
     }

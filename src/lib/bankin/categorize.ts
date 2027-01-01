@@ -132,6 +132,8 @@ export function categorizeKnownPersonalTransfer(description: string, amount: num
   if (digitPro) return digitPro;
 
   const text = fold(description);
+  // Audited third-party flight reimbursement; never count it as an own-account transfer.
+  if (amount === 1327 && /\bsekkat meryeme\b/.test(text) && /\bvol\b/.test(text)) return "Entrées d\u0027argent › Remboursements";
   if (/\bmr\s+lontsi\b/.test(text) && /\b(virement|vir|transfer)\b/.test(text)) {
     return "Logement › Loyer";
   }

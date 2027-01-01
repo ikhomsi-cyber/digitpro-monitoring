@@ -193,6 +193,9 @@ export function deriveExpenseBucket(tx: DashboardTx): DerivedExpenseBucket {
   }
 
   if (/\bbnc\b/.test(b)) return "BNC";
+  // Reimbursements paid to the director are not restaurant purchases.
+  const label = fold(tx.label);
+  if (/\biliass khomsi\b/.test(label) && /\b(ndf|notes? de frais)\b/.test(label)) return "NDF";
 
   const mapped = mapExpenseCategoryLabel(tx.category);
   const mk = fold(mapped);

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { categorizeKnownPersonalTransfer } from "@/lib/bankin/categorize";
+import { excludeConfirmedPersonalDuplicates } from "./confirmed-personal-duplicates";
 import { mapExpenseCategoryLabel } from "@/lib/expense-category-map";
 import type { DashboardTx } from "@/lib/dashboard-metrics";
 import { createSupabaseServerClient } from "./server";
@@ -131,16 +132,23 @@ export function needsDashboardFullHistorySync(
 }
 
 function mapRowsToDashboardTx(rawRows: SupabaseTxRow[]): DashboardTx[] {
-  return rawRows.map((row) => {
+  return excludeConfirmedPersonalDuplicates(rawRows).map((row) => {
     const label = String(row.label ?? "");
     const amount = Number(row.amount);
     const categoryManual = row.category_manual === true;
+    const scope = row.scope === "personal" ? "personal" : "pro";
+    const foldedLabel = label.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+    const professionalCategory = !categoryManual && scope === "pro" && amount < 0
+      ? (/\biliass khomsi\b/.test(foldedLabel) && /\bbnc\b/.test(foldedLabel) ? "BNC"
+        : /\biliass khomsi\b/.test(foldedLabel) && /\b(ndf|notes? de frais)\b/.test(foldedLabel) ? "NDF"
+        : /\burssaf\b/.test(foldedLabel) ? "Urssaf"
+        : /\bwemind\b/.test(foldedLabel) ? "Mutuelle" : null) : null;
     return {
       id: String(row.id),
       date: String(row.date).slice(0, 10),
       label,
       category:
-        (categoryManual ? null : categorizeKnownPersonalTransfer(label, amount)) ??
+        professionalCategory ?? (categoryManual || scope !== "personal" ? null : categorizeKnownPersonalTransfer(label, amount)) ??
         mapExpenseCategoryLabel(String(row.category ?? "")),
       amount,
       balance: row.balance == null ? null : Number(row.balance),

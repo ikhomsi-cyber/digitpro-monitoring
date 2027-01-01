@@ -45,7 +45,9 @@ export function mobileCashForecast(input: {
   const baselineStart = new Date(year, month - 3, 1);
   const since = `${baselineStart.getFullYear()}-${String(baselineStart.getMonth() + 1).padStart(2, "0")}-01`;
   const monthStart = `${year}-${String(month + 1).padStart(2, "0")}-01`;
-  const monthlyExpenses = pro.filter(tx => tx.date >= since && tx.date < monthStart && tx.amount < 0)
+  const isNewRegime = year >= 2027;
+  const monthlyExpenses = pro.filter(tx => tx.date >= since && tx.date < monthStart && tx.amount < 0 &&
+    (!isNewRegime || !["BNC", "TVA", "Impôt", "Urssaf"].includes(deriveExpenseBucket(tx))))
     .reduce((sum, tx) => sum - tx.amount, 0) / 3;
   const remainingFraction = (new Date(year, month + 1, 0).getDate() - now.getDate()) / new Date(year, month + 1, 0).getDate();
   const expectedExpensesTtcEur = round(monthlyExpenses * (11 - month + remainingFraction));
@@ -54,7 +56,9 @@ export function mobileCashForecast(input: {
     bncPaidYtdEur, expectedReceiptsTtcEur: input.invoices == null ? null : expectedReceiptsTtcEur,
     expectedExpensesTtcEur,
     receiptSchedule: input.invoices == null ? [] : receiptSchedule.sort((a, b) => a.date.localeCompare(b.date)),
-    projectedBalanceEur: input.balance == null || input.invoices == null ? null : round(input.balance + expectedReceiptsTtcEur - expectedExpensesTtcEur),
-    basis: "Solde actuel + paiements TTC attendus d’ici le 31 décembre − sorties estimées. Factures déjà encaissées exclues ; factures impayées à leur échéance (à défaut, 30 jours après l’email) et jours cochés facturés le 1er du mois suivant, payables 30 jours après. Paiements de l’année suivante exclus. Les factures en retard restent attendues, sans date de règlement garantie. Sorties : moyenne des 3 derniers mois complets, BNC et paiements fiscaux inclus, prorata du mois restant."
+    projectedBalanceEur: isNewRegime || input.balance == null || input.invoices == null ? null : round(input.balance + expectedReceiptsTtcEur - expectedExpensesTtcEur),
+    basis: isNewRegime
+      ? "Scénario IS : recettes limitées aux factures et jours planifiés. Sorties estimées hors BNC, TVA, impôts et Urssaf historiques ; rémunération, charges IS et provisions antérieures à renseigner. Solde projeté non affiché tant que ces postes ne sont pas intégrés. Utiliser le plan SASU IS."
+      : "Solde actuel + paiements TTC attendus d’ici le 31 décembre − sorties estimées. Factures déjà encaissées exclues ; factures impayées à leur échéance (à défaut, 30 jours après l’email) et jours cochés facturés le 1er du mois suivant, payables 30 jours après. Paiements de l’année suivante exclus. Les factures en retard restent attendues, sans date de règlement garantie. Sorties : moyenne des 3 derniers mois complets, BNC et paiements fiscaux inclus, prorata du mois restant."
   };
 }
